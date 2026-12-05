@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VaultNotes</title>
+  <meta name="theme-color" content="#1e1e2e" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/marked@12/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.min.js"></script>
+</head>
+<body>
+  <div id="app">
+    <!-- Sidebar -->
+    <aside id="sidebar">
+      <div class="sidebar-header">
+        <span class="logo">◆ VaultNotes</span>
+        <div class="sidebar-actions">
+          <button id="btn-new-note" title="New note (Ctrl/Cmd+N)">＋</button>
+          <button id="btn-new-folder" title="New folder">📁</button>
+          <button id="btn-daily" title="Today's daily note">📅</button>
+        </div>
+      </div>
+      <input id="search" type="search" placeholder="Search notes…" autocomplete="off" />
+      <div id="search-results" class="hidden"></div>
+      <nav id="file-tree"></nav>
+      <details id="tags-section" open>
+        <summary>Tags</summary>
+        <div id="tag-list"></div>
+      </details>
+      <div class="sidebar-footer">
+        <button id="btn-graph" title="Graph view">🕸 Graph</button>
+        <button id="btn-settings" title="Settings">⚙ Settings</button>
+      </div>
+    </aside>
+
+    <!-- Main -->
+    <main id="main">
+      <header id="toolbar">
+        <button id="btn-toggle-sidebar" title="Toggle sidebar">☰</button>
+        <input id="note-title" type="text" placeholder="Untitled" spellcheck="false" />
+        <div class="toolbar-right">
+          <div class="mode-switch">
+            <button data-mode="edit" title="Edit">Edit</button>
+            <button data-mode="split" title="Split">Split</button>
+            <button data-mode="preview" title="Preview (Ctrl/Cmd+E)">Preview</button>
+          </div>
+          <button id="btn-delete" title="Delete note">🗑</button>
+        </div>
+      </header>
+
+      <section id="workspace" class="mode-split">
+        <textarea id="editor" spellcheck="true" placeholder="Start writing… Use [[Note Name]] to link notes and #tags to organise."></textarea>
+        <article id="preview" class="markdown-body"></article>
+      </section>
+
+      <section id="backlinks">
+        <h4>Backlinks</h4>
+        <ul id="backlink-list"></ul>
+      </section>
+
+      <footer id="statusbar">
+        <span id="sync-status">Local only</span>
+        <button id="btn-sync" title="Sync now">⟳ Sync</button>
+        <span id="word-count"></span>
+      </footer>
+    </main>
+  </div>
+
+  <!-- Empty state -->
+  <div id="empty-state" class="hidden">
+    <p>No note open.</p>
+    <button id="btn-empty-new">Create a note</button>
+  </div>
+
+  <!-- Settings modal -->
+  <dialog id="settings-dialog">
+    <form method="dialog" id="settings-form">
+      <h3>Settings &amp; Sync</h3>
+      <p class="hint">Notes sync to a <b>private GitHub repo</b>. Use a fine-grained token with
+        <i>Contents: Read and write</i> on that repo only. The token stays on this device.</p>
+      <label>GitHub username / org
+        <input name="owner" placeholder="your-username" required />
+      </label>
+      <label>Vault repository
+        <input name="repo" placeholder="my-vault" required />
+      </label>
+      <label>Branch
+        <input name="branch" placeholder="main" />
+      </label>
+      <label>Personal access token
+        <input name="token" type="password" placeholder="github_pat_…" autocomplete="off" />
+      </label>
+      <label class="row">
+        <input name="autosync" type="checkbox" checked /> Auto-sync every 60s
+      </label>
+      <label>Theme
+        <select name="theme">
+          <option value="dark">Dark</option>
+          <option value="light">Light</option>
+        </select>
+      </label>
+      <div class="dialog-actions">
+        <button type="button" id="btn-test-conn">Test connection</button>
+        <button type="button" id="btn-disconnect" class="danger">Disconnect</button>
+        <span class="spacer"></span>
+        <button value="cancel" formnovalidate>Cancel</button>
+        <button id="btn-save-settings" value="save" class="primary">Save</button>
+      </div>
+      <p id="settings-msg" class="hint"></p>
+    </form>
+  </dialog>
+
+  <!-- Quick switcher -->
+  <dialog id="switcher-dialog">
+    <input id="switcher-input" placeholder="Jump to note… (Enter to open or create)" autocomplete="off" />
+    <ul id="switcher-list"></ul>
+  </dialog>
+
+  <!-- Graph -->
+  <dialog id="graph-dialog">
+    <div class="graph-header">
+      <h3>Graph view</h3>
+      <button id="btn-close-graph">✕</button>
+    </div>
+    <canvas id="graph-canvas"></canvas>
+  </dialog>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

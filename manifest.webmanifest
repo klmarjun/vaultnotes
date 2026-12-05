@@ -1,0 +1,13 @@
+{
+  "name": "VaultNotes",
+  "short_name": "VaultNotes",
+  "description": "Local-first markdown notes with GitHub sync",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#1e1e2e",
+  "theme_color": "#1e1e2e",
+  "icons": [
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
