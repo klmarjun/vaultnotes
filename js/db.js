@@ -1,11 +1,12 @@
 // IndexedDB wrapper: local-first storage for notes and settings.
 // Note record: { path, content, sha, updatedAt, dirty, deleted }
+// File record: { path, kind:'file', size, mime, sha, updatedAt, dirty, deleted } + bytes in 'blobs'
 //   sha     – git blob sha of the version last synced with GitHub (null = never synced)
 //   dirty   – local changes not yet pushed
 //   deleted – tombstone; removed remotely on next sync, then purged
 
 const DB_NAME = 'vaultnotes';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 let dbPromise;
 
 function open() {
@@ -16,6 +17,8 @@ function open() {
         const db = req.result;
         if (!db.objectStoreNames.contains('notes')) db.createObjectStore('notes', { keyPath: 'path' });
         if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta');
+        // v2: raw bytes of attachments, keyed by path (metadata lives in 'notes' with kind:'file')
+        if (!db.objectStoreNames.contains('blobs')) db.createObjectStore('blobs');
       };
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error);
@@ -56,6 +59,15 @@ export const db = {
   },
   setMeta(key, value) {
     return tx('meta', 'readwrite', s => { s.put(value, key); });
+  },
+  getBytes(path) {
+    return tx('blobs', 'readonly', s => req2p(s.get(path)));
+  },
+  putBytes(path, bytes) {
+    return tx('blobs', 'readwrite', s => { s.put(bytes, path); });
+  },
+  deleteBytes(path) {
+    return tx('blobs', 'readwrite', s => { s.delete(path); });
   },
   async clearAll() {
     await tx('notes', 'readwrite', s => { s.clear(); });

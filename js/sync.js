@@ -1,10 +1,26 @@
 // Two-way sync between IndexedDB and a GitHub repo.
-// Every sync = pull remote changes + push local changes in one commit.
+// Every sync = pull remote changes + push local changes in ONE commit.
+// Syncs: notes (.md, text), attachments (any other file, binary),
+// and the task database (.vaultnotes/tasks.json, merged per task).
 import { db } from './db.js';
 import { GitHub, GitHubError, gitBlobSha } from './github.js';
+import { taskStore, TASKS_PATH } from './tasks.js';
 
 const isNote = p => p.toLowerCase().endsWith('.md');
+// Skip hidden paths (.obsidian/, .git*, .vaultnotes/ handled separately)
+const syncable = p => !p.split('/').some(seg => seg.startsWith('.'));
 const normalize = t => t.replace(/\r\n/g, '\n');
+export const MAX_FILE_MB = 25;
+
+const MIME = {
+  png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', bmp: 'image/bmp',
+  pdf: 'application/pdf', mp3: 'audio/mpeg', wav: 'audio/wav', m4a: 'audio/mp4', ogg: 'audio/ogg', webm: 'video/webm', mp4: 'video/mp4', mov: 'video/quicktime',
+  txt: 'text/plain', csv: 'text/csv', json: 'application/json', zip: 'application/zip',
+  doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  ppt: 'application/vnd.ms-powerpoint', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+};
+export const mimeOf = p => MIME[p.split('.').pop().toLowerCase()] || 'application/octet-stream';
 
 async function pool(items, limit, fn) {
   const queue = [...items];
@@ -18,18 +34,28 @@ function conflictPath(path) {
   const d = new Date();
   const pad = n => String(n).padStart(2, '0');
   const stamp = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}-${pad(d.getMinutes())}`;
-  return path.replace(/\.md$/i, ` (conflict ${stamp}).md`);
+  const dot = path.lastIndexOf('.');
+  const slash = path.lastIndexOf('/');
+  return dot > slash ? `${path.slice(0, dot)} (conflict ${stamp})${path.slice(dot)}` : `${path} (conflict ${stamp})`;
 }
+
+const localSha = async rec => (rec.kind === 'file' ? gitBlobSha((await db.getBytes(rec.path)) || new ArrayBuffer(0)) : gitBlobSha(rec.content));
 
 export class Syncer {
   constructor(onStatus) {
     this.onStatus = onStatus || (() => {});
     this.running = null;
+    this.gh = null;
   }
 
   async config() {
     const s = await db.getMeta('settings', {});
     return s.owner && s.repo && s.token ? s : null;
+  }
+
+  async client() {
+    const cfg = await this.config();
+    return cfg ? new GitHub(cfg) : null;
   }
 
   // Coalesce concurrent calls.
@@ -50,7 +76,8 @@ export class Syncer {
       if (!head) { await gh.initRepo(); head = await gh.headSha(); }
 
       const locals = await db.allNotes(true);
-      const anyDirty = locals.some(n => n.dirty);
+      const taskState = await taskStore.syncState();
+      const anyDirty = locals.some(n => n.dirty) || taskState.dirty;
       const lastHead = await db.getMeta('lastHead');
       if (head === lastHead && !anyDirty) {
         this.onStatus('ok', `Synced ${new Date().toLocaleTimeString()}`);
@@ -58,14 +85,14 @@ export class Syncer {
       }
 
       const { files, treeSha } = await gh.listFiles(head);
-      const remote = new Map([...files].filter(([p]) => isNote(p)));
+      const remote = new Map([...files].filter(([p]) => syncable(p)));
       const localMap = new Map(locals.map(n => [n.path, n]));
       const allPaths = new Set([...remote.keys(), ...localMap.keys()]);
 
-      const toPull = [];   // [path, sha]
-      const toPush = [];   // note records (or {path, delete})
-      const toPurge = [];  // local records to delete outright
-      const conflicts = []; // [note, remoteSha]
+      const toPull = [];    // [path, sha]
+      const toPush = [];    // records (or {path, delete})
+      const toPurge = [];   // local records to delete outright
+      const conflicts = []; // [record, remoteSha]
 
       for (const path of allPaths) {
         const L = localMap.get(path);
@@ -74,74 +101,126 @@ export class Syncer {
           if (!L.dirty) {
             if (L.sha !== R) toPull.push([path, R]);
           } else if (L.deleted) {
-            if (L.sha === R) toPush.push({ path, delete: true, record: L });
+            if (L.sha === R) toPush.push({ path, delete: true, kind: L.kind });
             else toPull.push([path, R]); // edited remotely: edit wins over delete
           } else if (L.sha === R) {
             toPush.push(L);
+          } else if ((await localSha(L)) === R) {
+            await db.putNote({ ...L, sha: R, dirty: false });
           } else {
-            const localSha = await gitBlobSha(L.content);
-            if (localSha === R) await db.putNote({ ...L, sha: R, dirty: false });
-            else conflicts.push([L, R]);
+            conflicts.push([L, R]);
           }
         } else if (L && !R) {
-          if (L.deleted) toPurge.push(path);
-          else if (L.sha && !L.dirty) toPurge.push(path); // deleted remotely
+          if (L.deleted) toPurge.push(L);
+          else if (L.sha && !L.dirty) toPurge.push(L); // deleted remotely
           else toPush.push(L); // new local, or edited locally after remote delete
         } else if (!L && R) {
           toPull.push([path, R]);
         }
       }
 
-      // Pull
+      // ---- Pull ----
       let pulled = 0;
       await pool(toPull, 6, async ([path, sha]) => {
-        const content = normalize(await gh.readBlob(sha));
         const current = await db.getNote(path);
         const before = localMap.get(path);
-        // User edited this note while we were syncing: leave it for next sync (→ conflict handling).
+        // User edited this while we were syncing: leave it for next sync (→ conflict handling).
         if (current && current.dirty && current.updatedAt !== before?.updatedAt) return;
-        await db.putNote({ path, content, sha, updatedAt: Date.now(), dirty: false, deleted: false });
+        if (isNote(path)) {
+          const content = normalize(await gh.readBlob(sha));
+          await db.putNote({ path, content, sha, updatedAt: Date.now(), dirty: false, deleted: false });
+        } else {
+          const bytes = await gh.readBlobBytes(sha);
+          await db.putBytes(path, bytes);
+          await db.putNote({ path, kind: 'file', size: bytes.byteLength, mime: mimeOf(path), sha, updatedAt: Date.now(), dirty: false, deleted: false });
+        }
         pulled++;
       });
 
-      // Conflicts: keep remote at original path, save local copy beside it.
+      // ---- Conflicts: keep remote at original path, save local copy beside it ----
       for (const [L, R] of conflicts) {
-        const remoteContent = normalize(await gh.readBlob(R));
-        const copy = { path: conflictPath(L.path), content: L.content, sha: null, updatedAt: Date.now(), dirty: true, deleted: false };
-        await db.putNote(copy);
-        await db.putNote({ path: L.path, content: remoteContent, sha: R, updatedAt: Date.now(), dirty: false, deleted: false });
-        toPush.push(copy);
+        const cp = conflictPath(L.path);
+        if (L.kind === 'file') {
+          const mine = await db.getBytes(L.path);
+          const theirs = await gh.readBlobBytes(R);
+          await db.putBytes(cp, mine);
+          await db.putBytes(L.path, theirs);
+          const copy = { ...L, path: cp, sha: null, dirty: true, updatedAt: Date.now() };
+          await db.putNote(copy);
+          await db.putNote({ ...L, size: theirs.byteLength, sha: R, dirty: false, updatedAt: Date.now() });
+          toPush.push(copy);
+        } else {
+          const remoteContent = normalize(await gh.readBlob(R));
+          const copy = { path: cp, content: L.content, sha: null, updatedAt: Date.now(), dirty: true, deleted: false };
+          await db.putNote(copy);
+          await db.putNote({ path: L.path, content: remoteContent, sha: R, updatedAt: Date.now(), dirty: false, deleted: false });
+          toPush.push(copy);
+        }
       }
 
-      for (const p of toPurge) await db.deleteNoteRecord(p);
+      for (const rec of toPurge) {
+        await db.deleteNoteRecord(rec.path);
+        if (rec.kind === 'file') await db.deleteBytes(rec.path);
+      }
 
-      // Push (one commit)
+      // ---- Tasks database: merge per task ----
+      const remoteTasksSha = files.get(TASKS_PATH);
+      let tasksChanged = false;
+      if (remoteTasksSha && remoteTasksSha !== taskState.sha) {
+        tasksChanged = await taskStore.mergeRemote(await gh.readBlob(remoteTasksSha), remoteTasksSha);
+      }
+      const tasksNow = await taskStore.syncState();
+      const tasksText = tasksNow.text;
+      const pushTasks = tasksNow.dirty;
+
+      // ---- Push (one commit) ----
       let newHead = head;
-      if (toPush.length) {
-        const changes = toPush.map(n => (n.delete ? { path: n.path, delete: true } : { path: n.path, content: n.content }));
-        const msg = `Sync from ${navigator.platform || 'device'}: ${toPush.length} change(s)`;
+      const changes = [];
+      const pushedShas = new Map();
+      for (const n of toPush) {
+        if (n.delete) { changes.push({ path: n.path, delete: true }); continue; }
+        if (n.kind === 'file') {
+          const bytes = await db.getBytes(n.path);
+          if (!bytes) continue;
+          const sha = await gh.createBlob(bytes);
+          pushedShas.set(n.path, sha);
+          changes.push({ path: n.path, sha });
+        } else {
+          changes.push({ path: n.path, content: n.content });
+        }
+      }
+      if (pushTasks) changes.push({ path: TASKS_PATH, content: tasksText });
+
+      if (changes.length) {
+        const msg = `Sync from ${navigator.userAgentData?.platform || navigator.platform || 'device'}: ${changes.length} change(s)`;
         newHead = await gh.commit(head, treeSha, changes, msg);
 
         for (const n of toPush) {
-          if (n.delete) { await db.deleteNoteRecord(n.path); continue; }
-          const sha = await gitBlobSha(n.content);
+          if (n.delete) {
+            await db.deleteNoteRecord(n.path);
+            if (n.kind === 'file') await db.deleteBytes(n.path);
+            continue;
+          }
           const current = await db.getNote(n.path);
           if (!current) continue;
-          // If the user typed during the sync, keep it dirty.
+          const sha = n.kind === 'file' ? pushedShas.get(n.path) : await gitBlobSha(n.content);
+          if (!sha) continue;
+          // If the user changed it during the sync, keep it dirty.
           const stillSame = current.updatedAt === n.updatedAt && !current.deleted;
           await db.putNote({ ...current, sha, dirty: !stillSame });
         }
+        if (pushTasks) await taskStore.markSynced(await gitBlobSha(tasksText), tasksText);
       }
 
       await db.setMeta('lastHead', newHead);
       const parts = [];
       if (pulled) parts.push(`↓${pulled}`);
-      if (toPush.length) parts.push(`↑${toPush.length}`);
+      if (changes.length) parts.push(`↑${changes.length}`);
       if (conflicts.length) parts.push(`⚠${conflicts.length} conflict`);
       this.onStatus('ok', `Synced ${new Date().toLocaleTimeString()} ${parts.join(' ')}`);
-      return { changed: pulled > 0 || toPurge.length > 0 || conflicts.length > 0, conflicts: conflicts.length };
+      return { changed: pulled > 0 || toPurge.length > 0 || conflicts.length > 0, tasksChanged, conflicts: conflicts.length };
     } catch (e) {
-      // Branch moved under us (another device pushed) — retry once.
+      // Branch moved under us (another device pushed) — retry.
       if (e instanceof GitHubError && (e.status === 422 || e.status === 409) && attempt < 2) {
         return this._sync(attempt + 1);
       }

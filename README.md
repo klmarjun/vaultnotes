@@ -15,6 +15,30 @@ An Obsidian-style markdown notes app that runs in your browser, works offline, a
 - Dark and light themes
 - Installable **PWA** that works offline, with local-first storage (IndexedDB)
 - **GitHub sync** with one commit per sync and automatic conflict copies; the vault is compatible with Obsidian
+- **In-app dialogs** for every action (no browser popups)
+
+### ✅ Tasks
+- **List** (Overdue / Today / Tomorrow / Next 7 days / Later / No date / Completed), **Board** (drag between To do, In progress, Waiting and Done) and **Calendar** (drag a task to a different day)
+- Due date and time, start date, **priority** (Low to Urgent), **assigned to**, project, tags, time estimate, description, **checklist/subtasks**, and a linked note
+- **Reminders** (at due time, 5 minutes to 1 week before, or a custom time) as desktop notifications plus in-app popups with *Done / Snooze 10 min / 1 hour / Tomorrow*
+- **Repeating tasks** (daily, weekdays, weekly, every 2 weeks, monthly, yearly); completing one schedules the next
+- **Quick add** in plain language: `Send report friday 5pm !high @Ravi #work every week`
+- Stats bar (overdue, due today, next 7 days, done this week, today's progress) and an overdue badge in the sidebar
+- **Export to calendar (.ics)** with alarms for Apple Calendar and Outlook, so you get reminders even when the app is closed
+- Tasks sync between devices and are merged per task, so edits on two machines don't conflict
+
+### 📎 Attachments (Obsidian-style)
+- Paste screenshots, drag and drop files into the editor or the file tree, or use the 📎 button
+- Stored in the vault's `attachments/` folder (configurable) and synced to GitHub (max 25 MB per file)
+- Embed with `![[file.png]]` (or `![[file.png|300]]` to set the width): images, PDFs (inline viewer), audio and video. Link with `[[file.docx]]`
+- Viewer with download, rename (updates embeds), delete, and "used in" notes
+- `![[Another note]]` embeds the content of another note
+
+### ✨ Extras
+- **Version history** for each note (🕘): browse every synced version on GitHub, see a diff, and restore with one click
+- **Templates** (📋): Meeting Notes, Project, Weekly Review and Daily Note starters in `Templates/`, with `{{title}}`, `{{date}}` and `{{time}}` placeholders
+- **Starred notes**, an **Outline** panel (jump to headings), and a **Tasks** panel showing tasks linked to the current note
+- Editor shortcuts: Ctrl/Cmd+B bold, Ctrl/Cmd+I italic, Ctrl/Cmd+K wikilink, Ctrl/Cmd+Enter toggle checkbox
 
 ## Setup (about 5 minutes)
 
@@ -63,6 +87,9 @@ You can also clone `my-vault` and open it in Obsidian or VS Code. Changes made t
 | Ctrl/Cmd+S | Sync now |
 | Ctrl/Cmd+Shift+F | Search |
 | Ctrl/Cmd+Shift+G | Graph view |
+| Alt/Option+T | Open or close Tasks |
+| Alt/Option+N | New task (linked to the open note) |
+| Alt/Option+D | Today's daily note |
 
 ## Security
 - Your token is stored only in this browser's local storage (IndexedDB) and is sent only to `api.github.com`.
@@ -78,6 +105,8 @@ python -m http.server 8000
 No build step and no dependencies (marked and DOMPurify load from a CDN and are cached offline).
 
 ## Notes / limits
-- Only `.md` files are synced. Images in the vault are not displayed yet; link to them with web URLs.
+- Reminders appear while VaultNotes is open (in a tab or as an installed app). For alerts when it's closed, use **Export to calendar**.
+- Starred notes are per device. Notes, attachments and tasks sync.
+- Hidden folders (such as `.obsidian/`) are not synced.
 - Empty folders stay on the device they were created on (git doesn't track empty folders).
-- After updating the app code, bump `CACHE` in `sw.js` so devices pick up the new version.
+- After updating the app code, bump `CACHE` in `sw.js`. Open apps show an "update available" message.

@@ -5,9 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>VaultNotes</title>
   <meta name="theme-color" content="#1e1e2e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icons/icon.svg" />
   <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="css/features.css" />
   <script src="https://cdn.jsdelivr.net/npm/marked@12/marked.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.min.js"></script>
 </head>
@@ -19,19 +22,25 @@
         <span class="logo">◆ VaultNotes</span>
         <div class="sidebar-actions">
           <button id="btn-new-note" title="New note (Ctrl/Cmd+N)">＋</button>
+          <button id="btn-new-from-template" title="New note from template">📋</button>
           <button id="btn-new-folder" title="New folder">📁</button>
-          <button id="btn-daily" title="Today's daily note">📅</button>
+          <button id="btn-daily" title="Today's daily note (Alt/Option+D)">📅</button>
         </div>
       </div>
-      <input id="search" type="search" placeholder="Search notes…" autocomplete="off" />
+      <button id="btn-tasks" class="nav-btn" title="Tasks (Alt/Option+T)">✅ Tasks <span id="tasks-badge" class="badge hidden"></span></button>
+      <input id="search" type="search" placeholder="Search notes…  (#tag works too)" autocomplete="off" />
       <div id="search-results" class="hidden"></div>
+      <div id="starred-section" class="hidden">
+        <div class="section-label">Starred</div>
+        <div id="starred-list"></div>
+      </div>
       <nav id="file-tree"></nav>
       <details id="tags-section" open>
         <summary>Tags</summary>
         <div id="tag-list"></div>
       </details>
       <div class="sidebar-footer">
-        <button id="btn-graph" title="Graph view">🕸 Graph</button>
+        <button id="btn-graph" title="Graph view (Ctrl/Cmd+Shift+G)">🕸 Graph</button>
         <button id="btn-settings" title="Settings">⚙ Settings</button>
       </div>
     </aside>
@@ -42,28 +51,72 @@
         <button id="btn-toggle-sidebar" title="Toggle sidebar">☰</button>
         <input id="note-title" type="text" placeholder="Untitled" spellcheck="false" />
         <div class="toolbar-right">
+          <button id="btn-star" class="icon-btn" title="Star this note">☆</button>
+          <button id="btn-add-task" class="icon-btn" title="Add task for this note (Alt/Option+N)">✅＋</button>
+          <button id="btn-attach" class="icon-btn" title="Attach files (or paste / drag into the editor)">📎</button>
+          <button id="btn-template" class="icon-btn" title="Insert template">📋</button>
+          <button id="btn-history" class="icon-btn" title="Version history">🕘</button>
           <div class="mode-switch">
             <button data-mode="edit" title="Edit">Edit</button>
             <button data-mode="split" title="Split">Split</button>
             <button data-mode="preview" title="Preview (Ctrl/Cmd+E)">Preview</button>
           </div>
-          <button id="btn-delete" title="Delete note">🗑</button>
+          <button id="btn-delete" class="icon-btn" title="Delete note">🗑</button>
         </div>
       </header>
 
       <section id="workspace" class="mode-split">
-        <textarea id="editor" spellcheck="true" placeholder="Start writing… Use [[Note Name]] to link notes and #tags to organise."></textarea>
+        <textarea id="editor" spellcheck="true" placeholder="Start writing… Use [[Note Name]] to link notes, #tags to organise, and paste or drop files to attach them."></textarea>
         <article id="preview" class="markdown-body"></article>
       </section>
 
       <section id="backlinks">
-        <h4>Backlinks</h4>
-        <ul id="backlink-list"></ul>
+        <div id="panel-tabs">
+          <button data-tab="backlinks" class="active">Backlinks</button>
+          <button data-tab="outline">Outline</button>
+          <button data-tab="ntasks">Tasks<span id="tab-ntasks-count"></span></button>
+        </div>
+        <div id="panel-backlinks"><ul id="backlink-list"></ul></div>
+        <div id="panel-outline" class="hidden"></div>
+        <div id="panel-ntasks" class="hidden"></div>
+      </section>
+
+      <!-- Tasks view -->
+      <section id="tasks-view" class="hidden">
+        <header class="tasks-top">
+          <button id="btn-toggle-sidebar-t" title="Toggle sidebar">☰</button>
+          <h2>✅ Tasks</h2>
+          <div id="tasks-modes" class="mode-switch">
+            <button data-tmode="list">List</button>
+            <button data-tmode="board">Board</button>
+            <button data-tmode="calendar">Calendar</button>
+          </div>
+          <span class="spacer"></span>
+          <button id="tasks-notify" title="Desktop notifications for reminders">🔕 Enable reminders</button>
+          <button id="tasks-ics" title="Export open tasks to your calendar app (.ics)">📆 Export to calendar</button>
+          <button id="tasks-new" class="primary">＋ New task</button>
+          <button id="tasks-close" title="Back to notes">✕</button>
+        </header>
+        <div class="quick-add">
+          <input id="task-quick" placeholder="Quick add: “Send report friday 5pm !high @Ravi #work every week”  — Enter to add, Shift+Enter for details" autocomplete="off" />
+          <div id="task-quick-preview"></div>
+        </div>
+        <div id="tasks-stats"></div>
+        <div class="tasks-filters">
+          <input id="tf-search" type="search" placeholder="Filter tasks…" />
+          <select id="tf-project"></select>
+          <select id="tf-assignee"></select>
+          <select id="tf-priority">
+            <option value="">Any priority</option>
+            <option value="3">Urgent</option><option value="2">High</option><option value="1">Normal</option><option value="0">Low</option>
+          </select>
+        </div>
+        <div id="tasks-body"></div>
       </section>
 
       <footer id="statusbar">
         <span id="sync-status">Local only</span>
-        <button id="btn-sync" title="Sync now">⟳ Sync</button>
+        <button id="btn-sync" title="Sync now (Ctrl/Cmd+S)">⟳ Sync</button>
         <span id="word-count"></span>
       </footer>
     </main>
@@ -79,7 +132,7 @@
   <dialog id="settings-dialog">
     <form method="dialog" id="settings-form">
       <h3>Settings &amp; Sync</h3>
-      <p class="hint">Notes sync to a <b>private GitHub repo</b>. Use a fine-grained token with
+      <p class="hint">Notes, attachments and tasks sync to a <b>private GitHub repo</b>. Use a fine-grained token with
         <i>Contents: Read and write</i> on that repo only. The token stays on this device.</p>
       <label>GitHub username / org
         <input name="owner" placeholder="your-username" required />
@@ -96,6 +149,9 @@
       <label class="row">
         <input name="autosync" type="checkbox" checked /> Auto-sync every 60s
       </label>
+      <label>Attachments folder
+        <input name="attachmentFolder" placeholder="attachments" />
+      </label>
       <label>Theme
         <select name="theme">
           <option value="dark">Dark</option>
@@ -106,7 +162,7 @@
         <button type="button" id="btn-test-conn">Test connection</button>
         <button type="button" id="btn-disconnect" class="danger">Disconnect</button>
         <span class="spacer"></span>
-        <button value="cancel" formnovalidate>Cancel</button>
+        <button type="button" class="ui-cancel">Cancel</button>
         <button id="btn-save-settings" value="save" class="primary">Save</button>
       </div>
       <p id="settings-msg" class="hint"></p>

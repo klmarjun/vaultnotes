@@ -7,7 +7,9 @@ const TAG_START_RE = /(^|[\s(])#(?=[\w/-]*[A-Za-z_])[\w/-]/;
 
 let resolver = () => null; // (target) => path | null
 
-export function setResolver(fn) { resolver = fn; }
+let fileResolver = () => null; // (target) => attachment path | null
+
+export function setResolver(fn, fileFn) { resolver = fn; if (fileFn) fileResolver = fileFn; }
 
 const escapeHtml = s => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -17,10 +19,18 @@ const wikilinkExt = {
   start(src) { const i = src.search(/!?\[\[/); return i < 0 ? undefined : i; },
   tokenizer(src) {
     const m = WIKILINK_RE.exec(src);
-    if (m) return { type: 'wikilink', raw: m[0], target: m[1].trim(), alias: m[2]?.trim() };
+    if (m) return { type: 'wikilink', raw: m[0], embed: m[0].startsWith('!'), target: m[1].trim(), alias: m[2]?.trim() };
   },
   renderer(tok) {
+    // ![[file.png|300]] → placeholder filled in by attachments.hydrate()
+    if (tok.embed) {
+      const size = /^\d+$/.test(tok.alias || '') ? ` data-size="${tok.alias}"` : '';
+      return `<span class="embed" data-target="${escapeHtml(tok.target)}"${size}></span>`;
+    }
     const [name, heading] = tok.target.split('#');
+    if (fileResolver(tok.target)) {
+      return `<a class="file-link" data-file="${escapeHtml(fileResolver(tok.target))}">📎 ${escapeHtml(tok.alias || tok.target)}</a>`;
+    }
     const path = resolver(name);
     const label = tok.alias || tok.target;
     return `<a class="wikilink${path ? '' : ' missing'}" data-target="${escapeHtml(name)}"${heading ? ` data-heading="${escapeHtml(heading)}"` : ''}>${escapeHtml(label)}</a>`;

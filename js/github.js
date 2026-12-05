@@ -10,10 +10,10 @@ export class GitHubError extends Error {
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 
-// git blob sha1 of a text: sha1("blob <len>\0<bytes>") — lets us compare
-// local content with remote files without downloading them.
-export async function gitBlobSha(text) {
-  const body = enc.encode(text);
+// git blob sha1: sha1("blob <len>\0<bytes>") — lets us compare local
+// content with remote files without downloading them. Accepts text or bytes.
+export async function gitBlobSha(data) {
+  const body = typeof data === 'string' ? enc.encode(data) : new Uint8Array(data);
   const header = enc.encode(`blob ${body.length}\0`);
   const buf = new Uint8Array(header.length + body.length);
   buf.set(header); buf.set(body, header.length);
@@ -21,18 +21,20 @@ export async function gitBlobSha(text) {
   return [...new Uint8Array(hash)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
-function b64ToText(b64) {
-  const bin = atob(b64.replace(/\n/g, ''));
-  const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
-  return dec.decode(bytes);
-}
+const b64ToBytes = b64 => {
+  const bin = atob(b64.replace(/\s/g, ''));
+  return Uint8Array.from(bin, c => c.charCodeAt(0));
+};
+const b64ToText = b64 => dec.decode(b64ToBytes(b64));
 
-function textToB64(text) {
-  const bytes = enc.encode(text);
+export function bytesToB64(bytes) {
+  bytes = new Uint8Array(bytes);
   let bin = '';
   for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(bin);
 }
+const textToB64 = text => bytesToB64(enc.encode(text));
+const encPath = p => p.split('/').map(encodeURIComponent).join('/');
 
 export class GitHub {
   constructor({ owner, repo, branch, token }) {
@@ -99,12 +101,41 @@ export class GitHub {
     return b64ToText(blob.content);
   }
 
-  // changes: [{ path, content }] to write, [{ path, delete: true }] to remove.
+  async readBlobBytes(sha) {
+    const blob = await this.req('GET', `/git/blobs/${sha}`);
+    return b64ToBytes(blob.content).buffer;
+  }
+
+  // Upload binary content as a blob; returns its sha.
+  async createBlob(bytes) {
+    const r = await this.req('POST', '/git/blobs', { content: bytesToB64(bytes), encoding: 'base64' });
+    return r.sha;
+  }
+
+  // Commit history of one file (newest first).
+  async fileHistory(path, perPage = 30) {
+    const list = await this.req('GET', `/commits?path=${encodeURIComponent(path)}&sha=${encodeURIComponent(this.branch)}&per_page=${perPage}`);
+    return list.map(c => ({ sha: c.sha, message: c.commit.message, date: c.commit.author?.date, author: c.commit.author?.name }));
+  }
+
+  // File text at a given commit (null if it didn't exist there).
+  async fileAt(path, ref) {
+    try {
+      const r = await this.req('GET', `/contents/${encPath(path)}?ref=${ref}`);
+      return b64ToText(r.content);
+    } catch (e) {
+      if (e.status === 404) return null;
+      throw e;
+    }
+  }
+
+  // changes: [{ path, content }] text, [{ path, sha }] pre-uploaded blob, [{ path, delete: true }] remove.
   // Returns new head sha. Throws GitHubError(422) if branch moved (retry sync).
   async commit(parentSha, baseTreeSha, changes, message) {
     const tree = changes.map(c => c.delete
       ? { path: c.path, mode: '100644', type: 'blob', sha: null }
-      : { path: c.path, mode: '100644', type: 'blob', content: c.content });
+      : c.sha ? { path: c.path, mode: '100644', type: 'blob', sha: c.sha }
+        : { path: c.path, mode: '100644', type: 'blob', content: c.content });
     const newTree = await this.req('POST', '/git/trees', { base_tree: baseTreeSha, tree });
     const commit = await this.req('POST', '/git/commits', { message, tree: newTree.sha, parents: [parentSha] });
     await this.req('PATCH', `/git/refs/heads/${encodeURIComponent(this.branch)}`, { sha: commit.sha, force: false });

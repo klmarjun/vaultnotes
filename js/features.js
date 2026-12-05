@@ -2,6 +2,8 @@
 import { db } from './db.js';
 import { Syncer } from './sync.js';
 import { drawGraph } from './graph.js';
+import { confirmBox, toast } from './ui.js';
+import { taskStore } from './tasks.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -101,6 +103,7 @@ export function initFeatures(app) {
     return {
       owner: f.get('owner').trim(), repo: f.get('repo').trim(), branch: f.get('branch').trim() || 'main',
       token: f.get('token').trim(), autosync: form.autosync.checked, theme: f.get('theme'),
+      attachmentFolder: (f.get('attachmentFolder') || '').trim().replace(/^\/+|\/+$/g, '') || 'attachments',
     };
   };
 
@@ -108,6 +111,7 @@ export function initFeatures(app) {
     const s = await db.getMeta('settings', {});
     form.owner.value = s.owner || ''; form.repo.value = s.repo || ''; form.branch.value = s.branch || 'main';
     form.token.value = s.token || ''; form.autosync.checked = s.autosync !== false; form.theme.value = s.theme || 'dark';
+    form.attachmentFolder.value = s.attachmentFolder || 'attachments';
     msg.textContent = '';
     dlg.showModal();
   };
@@ -119,9 +123,9 @@ export function initFeatures(app) {
   };
 
   $('#btn-disconnect').onclick = async () => {
-    if (!confirm('Disconnect sync on this device? Notes stay on this device; the token is removed.')) return;
+    if (!(await confirmBox('Disconnect sync?', 'Your notes stay on this device, but the GitHub token is removed and syncing stops.', { okText: 'Disconnect', danger: true }))) return;
     const s = await db.getMeta('settings', {});
-    await db.setMeta('settings', { theme: s.theme, autosync: s.autosync });
+    await db.setMeta('settings', { theme: s.theme, autosync: s.autosync, attachmentFolder: s.attachmentFolder });
     await db.setMeta('lastHead', null);
     dlg.close();
     app.runSync();
@@ -141,8 +145,11 @@ export function initFeatures(app) {
         if (n.deleted) await db.deleteNoteRecord(n.path);
         else await db.putNote({ ...n, sha: null, dirty: true });
       }
+      await db.setMeta('tasksSync', { sha: null, dirty: taskStore.list().length > 0 });
+      await taskStore.load();
       await app.loadAll();
     }
+    toast('Settings saved');
     if (next.token) app.runSync();
   });
 

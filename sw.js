@@ -1,9 +1,11 @@
-// Service worker: offline app shell. Stale-while-revalidate for app files;
-// GitHub API calls are never cached (always network).
-const CACHE = 'vaultnotes-v1';
+// Service worker: offline app shell.
+// App files: network-first (so updates arrive immediately), falling back to cache offline.
+// CDN libs: cache-first. GitHub API calls are never cached.
+const CACHE = 'vaultnotes-v2';
 const SHELL = [
-  './', 'index.html', 'css/styles.css', 'manifest.webmanifest', 'icons/icon.svg',
+  './', 'index.html', 'css/styles.css', 'css/features.css', 'manifest.webmanifest', 'icons/icon.svg',
   'js/app.js', 'js/db.js', 'js/markdown.js', 'js/github.js', 'js/sync.js', 'js/features.js', 'js/graph.js',
+  'js/ui.js', 'js/tasks.js', 'js/tasks-view.js', 'js/attachments.js', 'js/extras.js',
   'https://cdn.jsdelivr.net/npm/marked@12/marked.min.js',
   'https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.min.js',
 ];
@@ -21,12 +23,27 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.hostname === 'api.github.com') return;
+  const sameOrigin = url.origin === self.location.origin;
   e.respondWith(caches.open(CACHE).then(async cache => {
-    const cached = await cache.match(e.request, { ignoreSearch: true });
-    const network = fetch(e.request).then(res => {
-      if (res.ok) cache.put(e.request, res.clone());
-      return res;
-    }).catch(() => cached);
-    return cached || network;
+    if (sameOrigin) {
+      try {
+        const res = await fetch(e.request, { cache: 'no-cache' });
+        if (res.ok) cache.put(e.request, res.clone());
+        return res;
+      } catch {
+        return (await cache.match(e.request, { ignoreSearch: true })) || (await cache.match('index.html'));
+      }
+    }
+    const cached = await cache.match(e.request);
+    if (cached) return cached;
+    const res = await fetch(e.request);
+    if (res.ok) cache.put(e.request, res.clone());
+    return res;
   }));
+});
+
+// Clicking a reminder notification focuses the app.
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window' }).then(list => (list[0] ? list[0].focus() : self.clients.openWindow('./'))));
 });
