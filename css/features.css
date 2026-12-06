@@ -191,3 +191,12 @@ pre.diff { font-size: 12px; background: var(--code-bg); padding: 8px; border-rad
   .toolbar-right .icon-btn { padding: 4px 5px; }
   #tasks-view { padding: 0 10px; }
 }
+
+/* Long forms scroll inside the dialog */
+.ui-form { max-height: 86vh; overflow-y: auto; }
+/* Settings → Workspaces */
+fieldset.workspaces { border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px 8px; margin: 0; }
+fieldset.workspaces legend { font-size: 12px; color: var(--fg-dim); padding: 0 4px; }
+.ws-row { align-items: flex-start !important; }
+.ws-row span { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+#settings-dialog { max-height: 92vh; overflow-y: auto; }

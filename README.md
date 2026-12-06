@@ -40,6 +40,17 @@ An Obsidian-style markdown notes app that runs in your browser, works offline, a
 - **Starred notes**, an **Outline** panel (jump to headings), and a **Tasks** panel showing tasks linked to the current note
 - Editor shortcuts: Ctrl/Cmd+B bold, Ctrl/Cmd+I italic, Ctrl/Cmd+K wikilink, Ctrl/Cmd+Enter toggle checkbox
 
+### 🏢 Office workspace (optional, off by default)
+Turn it on in **⚙ Settings → Workspaces → Office**. Only people who opt in see it.
+- **Calendar for Teams and Outlook meetings**: Agenda, Week and Month views, a "Next meeting in 12 min" banner with **Join**, and busy and free time per day
+- **Customise**: choose your working days and hours, hide non-working days (they still show if they have a meeting), hide clear days with no meetings, and highlight work days. Optionally show your tasks, Free, declined or cancelled events. Preferences sync across devices
+- **Meeting pop-up reminders** with Join, plus one-click **meeting notes** (into `Meetings/`, using your Meeting Notes template) and **follow-up tasks**
+- **Email quick access**: search all your email, with presets for Recent, Unread, Flagged, Important, With attachments and Pinned, plus saved searches. Each email shows **key facts** pulled out on your device: a short summary, what's asked of you, deadlines, dates, times, amounts, PO, ticket and reference numbers, codes, phone numbers, meeting links and attachments. Click a fact to copy it. **Pin** emails to keep them available offline
+- **Two ways to connect**:
+  1. **Microsoft sign-in** (automatic sync; needs an app registration, which your IT may need to approve). Setup steps and a ready-to-send **Request for IT** are built in (Office → Connect).
+  2. **Import an `.ics` file** exported from Outlook (works without IT; import again to update).
+- **Privacy**: email content, meeting details and join links stay **on the device**. Only meeting **titles and times** and your calendar preferences sync to your private vault (`.vaultnotes/office-calendar.json`).
+
 ## Setup (about 5 minutes)
 
 ### 1. Host the app (free, GitHub Pages)

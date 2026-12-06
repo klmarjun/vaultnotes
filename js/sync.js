@@ -12,6 +12,11 @@ const syncable = p => !p.split('/').some(seg => seg.startsWith('.'));
 const normalize = t => t.replace(/\r\n/g, '\n');
 export const MAX_FILE_MB = 25;
 
+// JSON "data stores" synced alongside notes. Each: { path, syncState(), mergeRemote(text, sha), markSynced(sha, text) }
+taskStore.path = TASKS_PATH;
+const DATA_STORES = [taskStore];
+export function registerDataStore(store) { if (!DATA_STORES.includes(store)) DATA_STORES.push(store); }
+
 const MIME = {
   png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', bmp: 'image/bmp',
   pdf: 'application/pdf', mp3: 'audio/mpeg', wav: 'audio/wav', m4a: 'audio/mp4', ogg: 'audio/ogg', webm: 'video/webm', mp4: 'video/mp4', mov: 'video/quicktime',
@@ -76,8 +81,9 @@ export class Syncer {
       if (!head) { await gh.initRepo(); head = await gh.headSha(); }
 
       const locals = await db.allNotes(true);
-      const taskState = await taskStore.syncState();
-      const anyDirty = locals.some(n => n.dirty) || taskState.dirty;
+      let storesDirty = false;
+      for (const store of DATA_STORES) if ((await store.syncState()).dirty) storesDirty = true;
+      const anyDirty = locals.some(n => n.dirty) || storesDirty;
       const lastHead = await db.getMeta('lastHead');
       if (head === lastHead && !anyDirty) {
         this.onStatus('ok', `Synced ${new Date().toLocaleTimeString()}`);
@@ -163,15 +169,22 @@ export class Syncer {
         if (rec.kind === 'file') await db.deleteBytes(rec.path);
       }
 
-      // ---- Tasks database: merge per task ----
-      const remoteTasksSha = files.get(TASKS_PATH);
+      // ---- Data stores (tasks, office calendar…): merged per item ----
       let tasksChanged = false;
-      if (remoteTasksSha && remoteTasksSha !== taskState.sha) {
-        tasksChanged = await taskStore.mergeRemote(await gh.readBlob(remoteTasksSha), remoteTasksSha);
+      const changedStores = [];
+      const storePushes = []; // [store, text]
+      for (const store of DATA_STORES) {
+        const st = await store.syncState();
+        const remoteSha = files.get(store.path);
+        if (remoteSha && remoteSha !== st.sha) {
+          if (await store.mergeRemote(await gh.readBlob(remoteSha), remoteSha)) {
+            changedStores.push(store.path);
+            if (store === taskStore) tasksChanged = true;
+          }
+        }
+        const now = await store.syncState();
+        if (now.dirty) storePushes.push([store, now.text]);
       }
-      const tasksNow = await taskStore.syncState();
-      const tasksText = tasksNow.text;
-      const pushTasks = tasksNow.dirty;
 
       // ---- Push (one commit) ----
       let newHead = head;
@@ -189,7 +202,7 @@ export class Syncer {
           changes.push({ path: n.path, content: n.content });
         }
       }
-      if (pushTasks) changes.push({ path: TASKS_PATH, content: tasksText });
+      for (const [store, text] of storePushes) changes.push({ path: store.path, content: text });
 
       if (changes.length) {
         const msg = `Sync from ${navigator.userAgentData?.platform || navigator.platform || 'device'}: ${changes.length} change(s)`;
@@ -209,7 +222,7 @@ export class Syncer {
           const stillSame = current.updatedAt === n.updatedAt && !current.deleted;
           await db.putNote({ ...current, sha, dirty: !stillSame });
         }
-        if (pushTasks) await taskStore.markSynced(await gitBlobSha(tasksText), tasksText);
+        for (const [store, text] of storePushes) await store.markSynced(await gitBlobSha(text), text);
       }
 
       await db.setMeta('lastHead', newHead);
@@ -218,7 +231,7 @@ export class Syncer {
       if (changes.length) parts.push(`↑${changes.length}`);
       if (conflicts.length) parts.push(`⚠${conflicts.length} conflict`);
       this.onStatus('ok', `Synced ${new Date().toLocaleTimeString()} ${parts.join(' ')}`);
-      return { changed: pulled > 0 || toPurge.length > 0 || conflicts.length > 0, tasksChanged, conflicts: conflicts.length };
+      return { changed: pulled > 0 || toPurge.length > 0 || conflicts.length > 0, tasksChanged, changedStores, conflicts: conflicts.length };
     } catch (e) {
       // Branch moved under us (another device pushed) — retry.
       if (e instanceof GitHubError && (e.status === 422 || e.status === 409) && attempt < 2) {

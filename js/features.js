@@ -104,6 +104,7 @@ export function initFeatures(app) {
       owner: f.get('owner').trim(), repo: f.get('repo').trim(), branch: f.get('branch').trim() || 'main',
       token: f.get('token').trim(), autosync: form.autosync.checked, theme: f.get('theme'),
       attachmentFolder: (f.get('attachmentFolder') || '').trim().replace(/^\/+|\/+$/g, '') || 'attachments',
+      officeEnabled: form.officeEnabled.checked,
     };
   };
 
@@ -112,6 +113,7 @@ export function initFeatures(app) {
     form.owner.value = s.owner || ''; form.repo.value = s.repo || ''; form.branch.value = s.branch || 'main';
     form.token.value = s.token || ''; form.autosync.checked = s.autosync !== false; form.theme.value = s.theme || 'dark';
     form.attachmentFolder.value = s.attachmentFolder || 'attachments';
+    form.officeEnabled.checked = !!s.officeEnabled;
     msg.textContent = '';
     dlg.showModal();
   };
@@ -125,7 +127,7 @@ export function initFeatures(app) {
   $('#btn-disconnect').onclick = async () => {
     if (!(await confirmBox('Disconnect sync?', 'Your notes stay on this device, but the GitHub token is removed and syncing stops.', { okText: 'Disconnect', danger: true }))) return;
     const s = await db.getMeta('settings', {});
-    await db.setMeta('settings', { theme: s.theme, autosync: s.autosync, attachmentFolder: s.attachmentFolder });
+    await db.setMeta('settings', { theme: s.theme, autosync: s.autosync, attachmentFolder: s.attachmentFolder, officeEnabled: s.officeEnabled });
     await db.setMeta('lastHead', null);
     dlg.close();
     app.runSync();
@@ -150,7 +152,18 @@ export function initFeatures(app) {
       await app.loadAll();
     }
     toast('Settings saved');
+    // Opt-in workspaces
+    if (next.officeEnabled && !prev.officeEnabled) {
+      const office = await app.enableOffice();
+      toast('🏢 Office workspace enabled — find it in the sidebar.');
+      office.show('calendar');
+    } else if (!next.officeEnabled && prev.officeEnabled) {
+      toast('Office workspace turned off. Reloading…');
+      setTimeout(() => location.reload(), 800);
+      return;
+    }
     if (next.token) app.runSync();
+    else if (next.owner || next.repo) msg.textContent = 'Add a token to turn on sync.';
   });
 
   // ---------- Graph ----------

@@ -33,7 +33,15 @@ export const dirName = p => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : 
 const joinPath = (dir, name) => (dir ? `${dir}/${name}` : name);
 const sanitizeName = n => n.replace(/[\\:*?"<>|]/g, '').replace(/^\/+|\/+$/g, '').trim();
 
-let attachments, tasksView, extras, features;
+let attachments, tasksView, extras, features, office;
+
+// 🏢 Office workspace is opt-in and loaded on demand.
+export async function enableOffice(api) {
+  if (office) return office;
+  const mod = await import('./office/office.js');
+  office = await mod.initOffice(api);
+  return office;
+}
 
 // ---------- Index ----------
 function indexNote(n) {
@@ -110,6 +118,7 @@ export async function createNote(dir = '', name = 'Untitled', content = '') {
   rebuildNameIndex();
   if (dir) state.openFolders.add(dir);
   tasksView?.hide();
+  office?.hide();
   renderTree(); renderTags();
   await openNote(path);
   if (name === 'Untitled') { el.title.focus(); el.title.select(); } else el.editor.focus();
@@ -217,6 +226,7 @@ let pendingSave = null;
 export async function openNote(path) {
   await flushSave();
   tasksView?.hide();
+  office?.hide();
   state.current = path;
   const dir = dirName(path);
   dir.split('/').reduce((acc, part) => { if (part) { acc = joinPath(acc, part); state.openFolders.add(acc); } return acc; }, '');
@@ -615,7 +625,12 @@ async function boot() {
   tasksView = initTasksView(api);
   api.tasksView = tasksView;
   extras = initExtras(api);
+  api.enableOffice = () => enableOffice(api);
+  api.officeEnabled = () => !!office;
   features = initFeatures(api);
+  if (settings.officeEnabled) {
+    try { await enableOffice(api); } catch (e) { console.error('Office workspace failed to load', e); toast('Office workspace failed to load — see console.', { kind: 'bad' }); }
+  }
 
   wireTree();
   wirePreview();
@@ -662,6 +677,7 @@ async function boot() {
   else if (state.notes.size) await openNote([...state.notes.keys()][0]);
   else showNote(null);
   if (lastView === 'tasks') tasksView.show();
+  else if (office && /^office-/.test(lastView || '') && !office.isOpen()) office.show(lastView.slice(7));
   tasksView.render();
 
   // Tasks edits → sync soon

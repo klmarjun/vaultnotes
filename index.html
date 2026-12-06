@@ -135,10 +135,10 @@
       <p class="hint">Notes, attachments and tasks sync to a <b>private GitHub repo</b>. Use a fine-grained token with
         <i>Contents: Read and write</i> on that repo only. The token stays on this device.</p>
       <label>GitHub username / org
-        <input name="owner" placeholder="your-username" required />
+        <input name="owner" placeholder="your-username" />
       </label>
       <label>Vault repository
-        <input name="repo" placeholder="my-vault" required />
+        <input name="repo" placeholder="my-vault" />
       </label>
       <label>Branch
         <input name="branch" placeholder="main" />
@@ -152,6 +152,14 @@
       <label>Attachments folder
         <input name="attachmentFolder" placeholder="attachments" />
       </label>
+      <fieldset class="workspaces">
+        <legend>Workspaces (optional add-ons)</legend>
+        <label class="row ws-row">
+          <input name="officeEnabled" type="checkbox" />
+          <span><b>🏢 Office</b> — Teams/Outlook calendar (work days, hide clear days) and email quick access with key-fact summaries.
+            <small class="hint">Off by default. Email content stays on this device; only meeting titles and times sync.</small></span>
+        </label>
+      </fieldset>
       <label>Theme
         <select name="theme">
           <option value="dark">Dark</option>
