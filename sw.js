@@ -1,7 +1,7 @@
 // Service worker: offline app shell.
 // App files: network-first (so updates arrive immediately), falling back to cache offline.
 // CDN libs: cache-first. GitHub API calls are never cached.
-const CACHE = 'vaultnotes-v3';
+const CACHE = 'vaultnotes-v4';
 const SHELL = [
   './', 'index.html', 'css/styles.css', 'css/features.css', 'manifest.webmanifest', 'icons/icon.svg',
   'js/app.js', 'js/db.js', 'js/markdown.js', 'js/github.js', 'js/sync.js', 'js/features.js', 'js/graph.js',

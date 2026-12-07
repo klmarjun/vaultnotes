@@ -200,3 +200,12 @@ fieldset.workspaces legend { font-size: 12px; color: var(--fg-dim); padding: 0 4
 .ws-row { align-items: flex-start !important; }
 .ws-row span { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
 #settings-dialog { max-height: 92vh; overflow-y: auto; }
+
+/* Startup guard banner */
+#boot-banner { position: fixed; inset: 0; z-index: 5000; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; }
+#boot-banner[hidden] { display: none; }
+.boot-box { background: var(--bg-2); border: 1px solid var(--border); border-radius: 12px; padding: 20px 22px; max-width: 460px; display: flex; flex-direction: column; gap: 10px; }
+.boot-box b { font-size: 17px; }
+.boot-box p { margin: 0; font-size: 14px; line-height: 1.5; }
+.boot-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.boot-box small { color: var(--fg-dim); }

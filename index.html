@@ -192,6 +192,43 @@
     <canvas id="graph-canvas"></canvas>
   </dialog>
 
+  <!-- Startup guard: never leave the user with a frozen page -->
+  <div id="boot-banner" hidden>
+    <div class="boot-box">
+      <b id="boot-title">VaultNotes couldn't start</b>
+      <p id="boot-msg"></p>
+      <div class="boot-actions">
+        <button id="boot-reload" class="primary">Reload</button>
+        <button id="boot-reset">Update app files &amp; reload</button>
+      </div>
+      <small>Your notes are safe — they're stored on this device and in your GitHub vault.</small>
+    </div>
+  </div>
+  <script>
+    (function () {
+      var shown = false;
+      function show(title, msg) {
+        if (shown || window.__vnBooted) return; shown = true;
+        document.getElementById('boot-title').textContent = title;
+        document.getElementById('boot-msg').textContent = msg;
+        document.getElementById('boot-banner').hidden = false;
+      }
+      window.addEventListener('vn-db-blocked', function () {
+        show('Close your other VaultNotes windows', 'VaultNotes is open in another tab or in the installed app, running an older version. Close every other VaultNotes tab/window (including the installed app), then click Reload.');
+      });
+      window.addEventListener('error', function (e) { if (!window.__vnBooted) show('VaultNotes couldn\'t start', String(e.message || e.error || 'Unknown error')); });
+      window.addEventListener('unhandledrejection', function (e) { if (!window.__vnBooted) show('VaultNotes couldn\'t start', String((e.reason && e.reason.message) || e.reason || 'Unknown error')); });
+      setTimeout(function () { show('VaultNotes is taking too long to start', 'This usually means another VaultNotes tab or the installed app is still open with an older version. Close the others and click Reload. If that doesn\'t help, click "Update app files & reload".'); }, 8000);
+      document.getElementById('boot-reload').onclick = function () { location.reload(); };
+      document.getElementById('boot-reset').onclick = function () {
+        // Clears only cached app files (not your notes), then reloads the newest version.
+        var jobs = [];
+        if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }));
+        if (window.caches) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }));
+        Promise.all(jobs).finally(function () { location.reload(); });
+      };
+    })();
+  </script>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>

@@ -20,8 +20,15 @@ function open() {
         // v2: raw bytes of attachments, keyed by path (metadata lives in 'notes' with kind:'file')
         if (!db.objectStoreNames.contains('blobs')) db.createObjectStore('blobs');
       };
-      req.onsuccess = () => resolve(req.result);
+      req.onsuccess = () => {
+        const d = req.result;
+        // A newer version opened in another tab: release the DB so it can upgrade, and reload.
+        d.onversionchange = () => { d.close(); location.reload(); };
+        resolve(d);
+      };
       req.onerror = () => reject(req.error);
+      // An older VaultNotes tab/window is still open and blocks the upgrade.
+      req.onblocked = () => window.dispatchEvent(new CustomEvent('vn-db-blocked'));
     });
   }
   return dbPromise;

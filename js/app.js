@@ -708,4 +708,7 @@ async function boot() {
   }
 }
 
-boot();
+boot().then(() => {
+  window.__vnBooted = true;
+  document.getElementById('boot-banner').hidden = true;
+});
