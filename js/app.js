@@ -603,10 +603,15 @@ function fireReminder(t) {
 }
 
 // ---------- Boot ----------
+const step = s => { window.__vnStep = s; };
+
 async function boot() {
+  step('opening local storage on this device');
   const settings = await db.getMeta('settings', {});
   applyTheme(settings.theme);
+  step('loading tasks');
   await taskStore.load();
+  step('loading notes');
   await loadAll();
 
   if (state.notes.size === 0 && !(await db.getMeta('welcomed'))) {
@@ -621,6 +626,7 @@ async function boot() {
     refreshTree: renderTree,
     reindex: () => { rebuildNameIndex(); renderTree(); renderTags(); },
   };
+  step('starting the interface');
   attachments = initAttachments(api);
   tasksView = initTasksView(api);
   api.tasksView = tasksView;
@@ -628,9 +634,6 @@ async function boot() {
   api.enableOffice = () => enableOffice(api);
   api.officeEnabled = () => !!office;
   features = initFeatures(api);
-  if (settings.officeEnabled) {
-    try { await enableOffice(api); } catch (e) { console.error('Office workspace failed to load', e); toast('Office workspace failed to load — see console.', { kind: 'bad' }); }
-  }
 
   wireTree();
   wirePreview();
@@ -670,6 +673,7 @@ async function boot() {
     else if (k === 'g' && e.shiftKey) { e.preventDefault(); features.openGraph(); }
   });
 
+  step('opening your last note');
   await setMode(await db.getMeta('mode', window.innerWidth < 760 ? 'edit' : 'split'));
   const lastView = await db.getMeta('view');
   const last = await db.getMeta('lastOpen');
@@ -677,8 +681,14 @@ async function boot() {
   else if (state.notes.size) await openNote([...state.notes.keys()][0]);
   else showNote(null);
   if (lastView === 'tasks') tasksView.show();
-  else if (office && /^office-/.test(lastView || '') && !office.isOpen()) office.show(lastView.slice(7));
   tasksView.render();
+
+  // Optional Office workspace: loaded in the background so it can never block startup.
+  if (settings.officeEnabled) {
+    enableOffice(api)
+      .then(o => { if (/^office-/.test(lastView || '') && !o.isOpen()) o.show(lastView.slice(7)); })
+      .catch(e => { console.error('Office workspace failed to load', e); toast(`Office workspace failed to load: ${esc(e.message || String(e))}`, { kind: 'bad', timeout: 10000 }); });
+  }
 
   // Tasks edits → sync soon
   taskStore.addEventListener('edited', scheduleSync);
@@ -710,5 +720,6 @@ async function boot() {
 
 boot().then(() => {
   window.__vnBooted = true;
+  sessionStorage.removeItem('vn-autofix');
   document.getElementById('boot-banner').hidden = true;
 });

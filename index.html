@@ -9,10 +9,36 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="icons/icon.svg" />
-  <link rel="stylesheet" href="css/styles.css" />
-  <link rel="stylesheet" href="css/features.css" />
-  <script src="https://cdn.jsdelivr.net/npm/marked@12/marked.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.min.js"></script>
+  <link rel="stylesheet" href="css/styles.css?v=6" />
+  <link rel="stylesheet" href="css/features.css?v=6" />
+  <!-- Versioned module URLs: every release gets fresh file addresses, so browsers can never mix old and new code -->
+  <script type="importmap">
+  {
+    "imports": {
+      "./js/app.js": "./js/app.js?v=6",
+      "./js/db.js": "./js/db.js?v=6",
+      "./js/markdown.js": "./js/markdown.js?v=6",
+      "./js/github.js": "./js/github.js?v=6",
+      "./js/sync.js": "./js/sync.js?v=6",
+      "./js/features.js": "./js/features.js?v=6",
+      "./js/graph.js": "./js/graph.js?v=6",
+      "./js/ui.js": "./js/ui.js?v=6",
+      "./js/tasks.js": "./js/tasks.js?v=6",
+      "./js/tasks-view.js": "./js/tasks-view.js?v=6",
+      "./js/attachments.js": "./js/attachments.js?v=6",
+      "./js/extras.js": "./js/extras.js?v=6",
+      "./js/office/office.js": "./js/office/office.js?v=6",
+      "./js/office/store.js": "./js/office/store.js?v=6",
+      "./js/office/msgraph.js": "./js/office/msgraph.js?v=6",
+      "./js/office/ics.js": "./js/office/ics.js?v=6",
+      "./js/office/extract.js": "./js/office/extract.js?v=6",
+      "./js/office/calendar-view.js": "./js/office/calendar-view.js?v=6",
+      "./js/office/mail-view.js": "./js/office/mail-view.js?v=6"
+    }
+  }
+  </script>
+  <script src="vendor/marked.min.js?v=6"></script>
+  <script src="vendor/purify.min.js?v=6"></script>
 </head>
 <body>
   <div id="app">
@@ -200,35 +226,78 @@
       <div class="boot-actions">
         <button id="boot-reload" class="primary">Reload</button>
         <button id="boot-reset">Update app files &amp; reload</button>
+        <button id="boot-close">Continue anyway</button>
+        <button id="boot-fresh" class="danger">Start fresh on this device…</button>
       </div>
+      <small id="boot-step"></small>
       <small>Your notes are safe — they're stored on this device and in your GitHub vault.</small>
     </div>
   </div>
   <script>
     (function () {
       var shown = false;
-      function show(title, msg) {
-        if (shown || window.__vnBooted) return; shown = true;
+      function show(title, msg, force) {
+        if ((shown && !force) || window.__vnBooted) return; shown = true;
         document.getElementById('boot-title').textContent = title;
         document.getElementById('boot-msg').textContent = msg;
+        document.getElementById('boot-step').textContent = 'Stuck at: ' + (window.__vnStep || 'downloading app files');
         document.getElementById('boot-banner').hidden = false;
       }
       window.addEventListener('vn-db-blocked', function () {
-        show('Close your other VaultNotes windows', 'VaultNotes is open in another tab or in the installed app, running an older version. Close every other VaultNotes tab/window (including the installed app), then click Reload.');
+        show('Close your other VaultNotes windows', 'VaultNotes is still open somewhere with an older version (another Edge tab — including "sleeping" tabs — or the installed VaultNotes app). Close ALL Edge windows completely, then open VaultNotes again. It will start by itself as soon as the old one is closed.', true);
       });
-      window.addEventListener('error', function (e) { if (!window.__vnBooted) show('VaultNotes couldn\'t start', String(e.message || e.error || 'Unknown error')); });
+      document.getElementById('boot-fresh').onclick = function () {
+        if (!confirm('Start fresh on this device?\n\nThis deletes VaultNotes data stored in THIS browser (notes not yet synced, settings and token). Anything already synced is downloaded again from GitHub after you re-enter your settings.\n\nOnly do this if closing other windows did not help.')) return;
+        var req = indexedDB.deleteDatabase('vaultnotes');
+        req.onsuccess = function () { location.reload(); };
+        req.onerror = function () { alert('Could not reset: ' + req.error); };
+        req.onblocked = function () { alert('Another VaultNotes window is still open. Close all Edge windows completely and try again.'); };
+      };
+      function autoFix() {
+        if (sessionStorage.getItem('vn-autofix')) return false;
+        sessionStorage.setItem('vn-autofix', '1');
+        resetAppFiles().finally(function () { location.reload(); });
+        return true;
+      }
+      window.addEventListener('error', function (e) {
+        if (window.__vnBooted) return;
+        var m = String(e.message || e.error || 'Unknown error');
+        // Mismatched old/new app files ("does not provide an export named…") → refresh app files once automatically
+        if (/does not provide an export|Unexpected token|is not defined/i.test(m) && autoFix()) return;
+        show('VaultNotes couldn\'t start', m);
+      });
       window.addEventListener('unhandledrejection', function (e) { if (!window.__vnBooted) show('VaultNotes couldn\'t start', String((e.reason && e.reason.message) || e.reason || 'Unknown error')); });
-      setTimeout(function () { show('VaultNotes is taking too long to start', 'This usually means another VaultNotes tab or the installed app is still open with an older version. Close the others and click Reload. If that doesn\'t help, click "Update app files & reload".'); }, 8000);
-      document.getElementById('boot-reload').onclick = function () { location.reload(); };
-      document.getElementById('boot-reset').onclick = function () {
-        // Clears only cached app files (not your notes), then reloads the newest version.
+      function resetAppFiles() {
         var jobs = [];
         if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }));
         if (window.caches) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }));
-        Promise.all(jobs).finally(function () { location.reload(); });
+        // Also refresh the browser's HTTP cache so no stale module is reused.
+        var files = ['./', 'index.html', 'sw.js', 'css/styles.css', 'css/features.css', 'css/office.css', 'vendor/marked.min.js', 'vendor/purify.min.js',
+          'js/app.js', 'js/db.js', 'js/markdown.js', 'js/github.js', 'js/sync.js', 'js/features.js', 'js/graph.js', 'js/ui.js', 'js/tasks.js',
+          'js/tasks-view.js', 'js/attachments.js', 'js/extras.js', 'js/office/office.js', 'js/office/store.js', 'js/office/msgraph.js',
+          'js/office/ics.js', 'js/office/extract.js', 'js/office/calendar-view.js', 'js/office/mail-view.js'];
+        return Promise.all(jobs).then(function () {
+          return Promise.all(files.map(function (f) { return fetch(f, { cache: 'reload' }).catch(function () {}); }));
+        });
+      }
+      // Ask the browser to check for a newer app version right away.
+      if (navigator.serviceWorker) navigator.serviceWorker.getRegistration().then(function (r) { if (r) r.update(); }).catch(function () {});
+      // Self-heal: if the current app code never even started (old cached files mixed in), refresh app files once automatically.
+      setTimeout(function () {
+        if (window.__vnBooted || window.__vnStep) return;
+        autoFix();
+      }, 6000);
+      setTimeout(function () { show('VaultNotes is taking too long to start','Usually another VaultNotes tab (or the installed app) is still open with an older version. Close ALL Edge windows completely and reopen VaultNotes. If that doesn\'t help, click "Update app files & reload".'); }, 10000);
+      // Keep the "stuck at" line live while the banner is visible
+      setInterval(function () { if (!document.getElementById('boot-banner').hidden) document.getElementById('boot-step').textContent = 'Stuck at: ' + (window.__vnStep || 'downloading app files'); }, 1000);
+      document.getElementById('boot-reload').onclick = function () { location.reload(); };
+      document.getElementById('boot-close').onclick = function () { document.getElementById('boot-banner').hidden = true; window.__vnBooted = true; };
+      document.getElementById('boot-reset').onclick = function () {
+        // Clears only cached app files (not your notes), then reloads the newest version.
+        resetAppFiles().finally(function () { location.reload(); });
       };
     })();
   </script>
-  <script type="module" src="js/app.js"></script>
+  <script type="module" src="js/app.js?v=6"></script>
 </body>
 </html>

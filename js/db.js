@@ -29,6 +29,10 @@ function open() {
       req.onerror = () => reject(req.error);
       // An older VaultNotes tab/window is still open and blocks the upgrade.
       req.onblocked = () => window.dispatchEvent(new CustomEvent('vn-db-blocked'));
+      // Frozen/sleeping tabs may block without firing "blocked" — treat a long wait the same way.
+      const slow = setTimeout(() => window.dispatchEvent(new CustomEvent('vn-db-blocked')), 5000);
+      req.addEventListener('success', () => clearTimeout(slow));
+      req.addEventListener('error', () => clearTimeout(slow));
     });
   }
   return dbPromise;

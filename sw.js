@@ -1,18 +1,19 @@
 // Service worker: offline app shell.
 // App files: network-first (so updates arrive immediately), falling back to cache offline.
 // CDN libs: cache-first. GitHub API calls are never cached.
-const CACHE = 'vaultnotes-v4';
+const CACHE = 'vaultnotes-v6';
 const SHELL = [
   './', 'index.html', 'css/styles.css', 'css/features.css', 'manifest.webmanifest', 'icons/icon.svg',
   'js/app.js', 'js/db.js', 'js/markdown.js', 'js/github.js', 'js/sync.js', 'js/features.js', 'js/graph.js',
   'js/ui.js', 'js/tasks.js', 'js/tasks-view.js', 'js/attachments.js', 'js/extras.js', 'auth.html', 'css/office.css',
   'js/office/office.js', 'js/office/store.js', 'js/office/msgraph.js', 'js/office/ics.js', 'js/office/extract.js', 'js/office/calendar-view.js', 'js/office/mail-view.js',
-  'https://cdn.jsdelivr.net/npm/marked@12/marked.min.js',
-  'https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.min.js',
+  'vendor/marked.min.js',
+  'vendor/purify.min.js',
 ];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  // cache: 'reload' → always download fresh copies (never reuse stale files from the HTTP cache).
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
