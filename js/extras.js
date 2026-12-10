@@ -199,8 +199,8 @@ export function initExtras(app) {
     const ed = $('#editor');
     const line = +it.dataset.line;
     const pos = ed.value.split('\n').slice(0, line).join('\n').length + (line ? 1 : 0);
-    ed.focus(); ed.setSelectionRange(pos, pos);
-    ed.scrollTop = (line / ed.value.split('\n').length) * ed.scrollHeight - 40;
+    if (ed.__scrollToLine) ed.__scrollToLine(line);
+    else { ed.focus(); ed.setSelectionRange(pos, pos); ed.scrollTop = (line / ed.value.split('\n').length) * ed.scrollHeight - 40; }
     const idx = [...$('#panel-outline').querySelectorAll('[data-line]')].indexOf(it);
     $('#preview').querySelectorAll('h1,h2,h3,h4,h5,h6')[idx]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });

@@ -9,6 +9,8 @@ import { taskStore, startReminders } from './tasks.js';
 import { initTasksView } from './tasks-view.js';
 import { initExtras } from './extras.js';
 import { initFormatting } from './format.js';
+import { initEditor } from './editor.js';
+import { hooks as liveHooks } from './livepreview.js';
 
 const $ = sel => document.querySelector(sel);
 const el = {
@@ -237,6 +239,7 @@ export async function openNote(path) {
   if (window.innerWidth < 760) el.sidebar.classList.add('collapsed');
 }
 
+let shownPath = null;
 function showNote(note) {
   el.empty.classList.toggle('hidden', !!note);
   el.editor.disabled = !note;
@@ -247,6 +250,8 @@ function showNote(note) {
     return;
   }
   if (el.editor.value !== note.content) el.editor.value = note.content;
+  // New note opened → fresh undo history (so Ctrl+Z can't bring back another note's text)
+  if (shownPath !== note.path) { shownPath = note.path; el.editor.__resetHistory?.(); }
   el.title.value = baseName(note.path);
   el.title.title = note.path;
   renderPreview();
@@ -524,9 +529,13 @@ function wirePreview() {
 }
 
 // ---------- Modes / theme ----------
+// Modes: live (Obsidian-style Live Preview), source (plain Markdown), split (source + reading), preview (reading view)
 export async function setMode(mode) {
+  if (mode === 'edit' || !['live', 'source', 'split', 'preview'].includes(mode)) mode = 'live';
   el.workspace.className = `mode-${mode}`;
-  document.querySelectorAll('.mode-switch button').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+  el.editor.__setLive?.(mode === 'live');
+  document.querySelectorAll('#toolbar .mode-switch button').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+  if (mode === 'preview') renderPreview();
   await db.setMeta('mode', mode);
 }
 export function applyTheme(theme) {
@@ -607,6 +616,8 @@ function fireReminder(t) {
 const step = s => { window.__vnStep = s; };
 
 async function boot() {
+  step('starting the editor');
+  initEditor(); // CodeMirror, mirrored with the #editor textarea (must run before any note is shown)
   step('opening local storage on this device');
   const settings = await db.getMeta('settings', {});
   applyTheme(settings.theme);
@@ -636,6 +647,13 @@ async function boot() {
   api.officeEnabled = () => !!office;
   features = initFeatures(api);
   initFormatting(api);
+  // Live Preview: clicking [[links]] / web links / embeds inside the editor
+  liveHooks.openLink = target => {
+    const f = /\.(?!md$)[a-z0-9]{1,5}$/i.test(target) && attachments.resolveFile(target);
+    if (f) attachments.openViewer(f); else openOrCreate(target);
+  };
+  liveHooks.hydrate = container => attachments.hydrate(container);
+  liveHooks.openTag = tag => features.searchFor(`#${tag}`);
 
   wireTree();
   wirePreview();
@@ -647,7 +665,7 @@ async function boot() {
     if (state.current && name) renameNote(state.current, joinPath(dirName(state.current), `${name}.md`));
     else el.title.value = baseName(state.current || '');
   });
-  document.querySelectorAll('.mode-switch button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+  document.querySelectorAll('#toolbar .mode-switch button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
   $('#btn-new-note').onclick = () => createNote(state.current ? dirName(state.current) : '');
   $('#btn-empty-new').onclick = () => createNote();
   $('#btn-new-folder').onclick = () => createFolder();
@@ -669,14 +687,14 @@ async function boot() {
     const k = e.key.toLowerCase();
     if (k === 'n' && !e.shiftKey) { e.preventDefault(); createNote(state.current ? dirName(state.current) : ''); }
     else if (k === 'o' || k === 'p') { e.preventDefault(); features.openSwitcher(); }
-    else if (k === 'e') { e.preventDefault(); setMode(el.workspace.classList.contains('mode-preview') ? 'split' : 'preview'); }
+    else if (k === 'e') { e.preventDefault(); setMode(el.workspace.classList.contains('mode-preview') ? 'live' : 'preview'); }
     else if (k === 's') { e.preventDefault(); runSync(); }
     else if (k === 'f' && e.shiftKey) { e.preventDefault(); $('#search').focus(); }
     else if (k === 'g' && e.shiftKey) { e.preventDefault(); features.openGraph(); }
   });
 
   step('opening your last note');
-  await setMode(await db.getMeta('mode', window.innerWidth < 760 ? 'edit' : 'split'));
+  await setMode(await db.getMeta('mode', 'live'));
   const lastView = await db.getMeta('view');
   const last = await db.getMeta('lastOpen');
   if (last && state.notes.has(last)) await openNote(last);

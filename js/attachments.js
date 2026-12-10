@@ -224,6 +224,7 @@ export function initAttachments(app) {
 
   // ---------- Wiring: paste, drop, button ----------
   const editor = document.getElementById('editor');
+  editor.addEventListener('vn-files', e => attachToCurrent(e.detail)); // files pasted/dropped into the CodeMirror editor
   editor.addEventListener('paste', e => {
     const files = [...(e.clipboardData?.files || [])];
     if (files.length) { e.preventDefault(); attachToCurrent(files); }

@@ -17,6 +17,12 @@ An Obsidian-style markdown notes app that runs in your browser, works offline, a
 - **GitHub sync** with one commit per sync and automatic conflict copies; the vault is compatible with Obsidian
 - **In-app dialogs** for every action (no browser popups)
 
+### 👁 Live Preview (like Obsidian)
+- **Live** (default): headings, **bold**, *italic*, highlights, links, checkboxes, quotes, callouts, tables, code blocks and embeds are formatted **while you type**. Markdown symbols appear only on the line you're editing
+- **Source**: plain Markdown · **Split**: source + reading side by side · **Reading**: formatted view only (Ctrl/Cmd+E)
+- Click a `[[link]]` to open it, tick checkboxes directly, click a table to edit it. Ctrl/Cmd+F to find, Ctrl/Cmd+Z to undo
+- Built on CodeMirror 6 (bundled locally in `vendor/cm`, MIT licence)
+
 ### ✍️ Formatting
 - **Toolbar** above the editor: text style (H1–H4), bold, italic, underline, strikethrough, highlight, code, bulleted, numbered and checklist lists, quote, callout, table, links, divider, code block, clear formatting
 - **Type `/`** at the start of a line for a block menu (headings, lists, table, callouts, code, divider, today's date…)

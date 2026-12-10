@@ -244,6 +244,8 @@ export function initFormatting(app) {
   let slash = null; // { start, items, sel }
 
   function caretXY() {
+    const c = ed.__caretCoords?.();
+    if (c) return c;
     // Mirror div technique to find caret pixel position inside the textarea
     const m = document.createElement('div');
     const cs = getComputedStyle(ed);
@@ -255,7 +257,7 @@ export function initFormatting(app) {
     const r = ed.getBoundingClientRect();
     const x = r.left + span.offsetLeft - ed.scrollLeft, y = r.top + span.offsetTop - ed.scrollTop + parseFloat(cs.lineHeight || 20);
     m.remove();
-    return { x, y };
+    return { x, y: y + 4 };
   }
 
   function openSlash() {
