@@ -48,7 +48,41 @@ const tagExt = {
   renderer(tok) { return `<span class="tag" data-tag="${escapeHtml(tok.tag)}">#${escapeHtml(tok.tag)}</span>`; },
 };
 
-marked.use({ gfm: true, breaks: true, extensions: [wikilinkExt, tagExt] });
+// ==highlight==
+const highlightExt = {
+  name: 'highlight',
+  level: 'inline',
+  start(src) { const i = src.indexOf('=='); return i < 0 ? undefined : i; },
+  tokenizer(src) {
+    const m = /^==(?=\S)([\s\S]*?\S)==(?!=)/.exec(src);
+    if (m) return { type: 'highlight', raw: m[0], tokens: this.lexer.inlineTokens(m[1]) };
+  },
+  renderer(tok) { return `<mark>${this.parser.parseInline(tok.tokens)}</mark>`; },
+};
+
+// Obsidian callouts:  > [!note] Optional title   (use [!tip]- for collapsed, [!tip]+ for expanded-collapsible)
+export const CALLOUTS = {
+  note: ['📝', 'Note'], info: ['ℹ️', 'Info'], tip: ['💡', 'Tip'], hint: ['💡', 'Hint'], success: ['✅', 'Success'], done: ['✅', 'Done'],
+  question: ['❓', 'Question'], faq: ['❓', 'FAQ'], warning: ['⚠️', 'Warning'], caution: ['⚠️', 'Caution'], danger: ['⛔', 'Danger'], error: ['⛔', 'Error'],
+  failure: ['❌', 'Failure'], bug: ['🐞', 'Bug'], example: ['📋', 'Example'], quote: ['💬', 'Quote'], cite: ['💬', 'Quote'],
+  abstract: ['📄', 'Summary'], summary: ['📄', 'Summary'], tldr: ['📄', 'TL;DR'], todo: ['☑️', 'To do'], important: ['❗', 'Important'],
+};
+const calloutRenderer = {
+  blockquote(quote) {
+    const m = /^<p>\[!([\w-]+)\]([+-]?)[ \t]*([^<\n]*)(<br>\n?|\n|<\/p>\n?)/i.exec(quote);
+    if (!m) return false; // default blockquote
+    const type = m[1].toLowerCase();
+    const [icon, label] = CALLOUTS[type] || ['📌', type.charAt(0).toUpperCase() + type.slice(1)];
+    let body = quote.slice(m[0].length);
+    if (m[4].startsWith('<br>')) body = `<p>${body}`;
+    const title = `<span class="callout-icon">${icon}</span> ${m[3].trim() || label}`;
+    const cls = `callout callout-${escapeHtml(type)}`;
+    if (m[2]) return `<details class="${cls}"${m[2] === '+' ? ' open' : ''}><summary class="callout-title">${title}</summary><div class="callout-body">${body}</div></details>\n`;
+    return `<div class="${cls}"><div class="callout-title">${title}</div>${body.trim() ? `<div class="callout-body">${body}</div>` : ''}</div>\n`;
+  },
+};
+
+marked.use({ gfm: true, breaks: true, extensions: [wikilinkExt, tagExt, highlightExt], renderer: calloutRenderer });
 
 // Strip YAML front matter (rendered as nothing) and return the body.
 function stripFrontMatter(src) {

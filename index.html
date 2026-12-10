@@ -9,36 +9,38 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="icons/icon.svg" />
-  <link rel="stylesheet" href="css/styles.css?v=6" />
-  <link rel="stylesheet" href="css/features.css?v=6" />
+  <link rel="stylesheet" href="css/styles.css?v=7" />
+  <link rel="stylesheet" href="css/features.css?v=7" />
+  <link rel="stylesheet" href="css/format.css?v=7" />
   <!-- Versioned module URLs: every release gets fresh file addresses, so browsers can never mix old and new code -->
   <script type="importmap">
   {
     "imports": {
-      "./js/app.js": "./js/app.js?v=6",
-      "./js/db.js": "./js/db.js?v=6",
-      "./js/markdown.js": "./js/markdown.js?v=6",
-      "./js/github.js": "./js/github.js?v=6",
-      "./js/sync.js": "./js/sync.js?v=6",
-      "./js/features.js": "./js/features.js?v=6",
-      "./js/graph.js": "./js/graph.js?v=6",
-      "./js/ui.js": "./js/ui.js?v=6",
-      "./js/tasks.js": "./js/tasks.js?v=6",
-      "./js/tasks-view.js": "./js/tasks-view.js?v=6",
-      "./js/attachments.js": "./js/attachments.js?v=6",
-      "./js/extras.js": "./js/extras.js?v=6",
-      "./js/office/office.js": "./js/office/office.js?v=6",
-      "./js/office/store.js": "./js/office/store.js?v=6",
-      "./js/office/msgraph.js": "./js/office/msgraph.js?v=6",
-      "./js/office/ics.js": "./js/office/ics.js?v=6",
-      "./js/office/extract.js": "./js/office/extract.js?v=6",
-      "./js/office/calendar-view.js": "./js/office/calendar-view.js?v=6",
-      "./js/office/mail-view.js": "./js/office/mail-view.js?v=6"
+      "./js/app.js": "./js/app.js?v=7",
+      "./js/db.js": "./js/db.js?v=7",
+      "./js/markdown.js": "./js/markdown.js?v=7",
+      "./js/github.js": "./js/github.js?v=7",
+      "./js/sync.js": "./js/sync.js?v=7",
+      "./js/features.js": "./js/features.js?v=7",
+      "./js/graph.js": "./js/graph.js?v=7",
+      "./js/ui.js": "./js/ui.js?v=7",
+      "./js/tasks.js": "./js/tasks.js?v=7",
+      "./js/tasks-view.js": "./js/tasks-view.js?v=7",
+      "./js/attachments.js": "./js/attachments.js?v=7",
+      "./js/extras.js": "./js/extras.js?v=7",
+      "./js/format.js": "./js/format.js?v=7",
+      "./js/office/office.js": "./js/office/office.js?v=7",
+      "./js/office/store.js": "./js/office/store.js?v=7",
+      "./js/office/msgraph.js": "./js/office/msgraph.js?v=7",
+      "./js/office/ics.js": "./js/office/ics.js?v=7",
+      "./js/office/extract.js": "./js/office/extract.js?v=7",
+      "./js/office/calendar-view.js": "./js/office/calendar-view.js?v=7",
+      "./js/office/mail-view.js": "./js/office/mail-view.js?v=7"
     }
   }
   </script>
-  <script src="vendor/marked.min.js?v=6"></script>
-  <script src="vendor/purify.min.js?v=6"></script>
+  <script src="vendor/marked.min.js?v=7"></script>
+  <script src="vendor/purify.min.js?v=7"></script>
 </head>
 <body>
   <div id="app">
@@ -91,6 +93,7 @@
         </div>
       </header>
 
+      <div id="format-bar" role="toolbar" aria-label="Formatting"></div>
       <section id="workspace" class="mode-split">
         <textarea id="editor" spellcheck="true" placeholder="Start writing… Use [[Note Name]] to link notes, #tags to organise, and paste or drop files to attach them."></textarea>
         <article id="preview" class="markdown-body"></article>
@@ -272,9 +275,9 @@
         if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }));
         if (window.caches) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }));
         // Also refresh the browser's HTTP cache so no stale module is reused.
-        var files = ['./', 'index.html', 'sw.js', 'css/styles.css', 'css/features.css', 'css/office.css', 'vendor/marked.min.js', 'vendor/purify.min.js',
+        var files = ['./', 'index.html', 'sw.js', 'css/styles.css', 'css/features.css', 'css/format.css', 'css/office.css', 'vendor/marked.min.js', 'vendor/purify.min.js',
           'js/app.js', 'js/db.js', 'js/markdown.js', 'js/github.js', 'js/sync.js', 'js/features.js', 'js/graph.js', 'js/ui.js', 'js/tasks.js',
-          'js/tasks-view.js', 'js/attachments.js', 'js/extras.js', 'js/office/office.js', 'js/office/store.js', 'js/office/msgraph.js',
+          'js/tasks-view.js', 'js/attachments.js', 'js/extras.js', 'js/format.js', 'js/office/office.js', 'js/office/store.js', 'js/office/msgraph.js',
           'js/office/ics.js', 'js/office/extract.js', 'js/office/calendar-view.js', 'js/office/mail-view.js'];
         return Promise.all(jobs).then(function () {
           return Promise.all(files.map(function (f) { return fetch(f, { cache: 'reload' }).catch(function () {}); }));
@@ -298,6 +301,6 @@
       };
     })();
   </script>
-  <script type="module" src="js/app.js?v=6"></script>
+  <script type="module" src="js/app.js?v=7"></script>
 </body>
 </html>

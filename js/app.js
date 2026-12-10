@@ -8,6 +8,7 @@ import { initAttachments, fileIcon } from './attachments.js';
 import { taskStore, startReminders } from './tasks.js';
 import { initTasksView } from './tasks-view.js';
 import { initExtras } from './extras.js';
+import { initFormatting } from './format.js';
 
 const $ = sel => document.querySelector(sel);
 const el = {
@@ -634,6 +635,7 @@ async function boot() {
   api.enableOffice = () => enableOffice(api);
   api.officeEnabled = () => !!office;
   features = initFeatures(api);
+  initFormatting(api);
 
   wireTree();
   wirePreview();

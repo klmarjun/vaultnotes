@@ -17,6 +17,13 @@ An Obsidian-style markdown notes app that runs in your browser, works offline, a
 - **GitHub sync** with one commit per sync and automatic conflict copies; the vault is compatible with Obsidian
 - **In-app dialogs** for every action (no browser popups)
 
+### ✍️ Formatting
+- **Toolbar** above the editor: text style (H1–H4), bold, italic, underline, strikethrough, highlight, code, bulleted, numbered and checklist lists, quote, callout, table, links, divider, code block, clear formatting
+- **Type `/`** at the start of a line for a block menu (headings, lists, table, callouts, code, divider, today's date…)
+- **Table builder** (columns, rows, titles, alignment), **callouts** (`> [!note]`, `> [!tip]`, `> [!warning]-` collapsible…), `==highlight==`, `<u>underline</u>`, `~~strike~~`, `<sup>`/`<sub>`
+- **❓ Guide** button: every format with its Markdown and a live example
+- Shortcuts: Ctrl/Cmd+B / I / U, Ctrl/Cmd+Shift+X strike, Ctrl/Cmd+Shift+H highlight, Ctrl/Cmd+Alt+1/2/3 headings, Ctrl/Cmd+Shift+8/7/9 bullets, numbers and checklist, Ctrl/Cmd+K note link, Ctrl/Cmd+Shift+K web link
+
 ### ✅ Tasks
 - **List** (Overdue / Today / Tomorrow / Next 7 days / Later / No date / Completed), **Board** (drag between To do, In progress, Waiting and Done) and **Calendar** (drag a task to a different day)
 - Due date and time, start date, **priority** (Low to Urgent), **assigned to**, project, tags, time estimate, description, **checklist/subtasks**, and a linked note
