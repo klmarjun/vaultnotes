@@ -1,0 +1,40 @@
+/* ===== Code syntax colours (editor + reading view) ===== */
+:root, [data-theme="dark"] {
+  --c-kw: #c678dd; --c-str: #98c379; --c-com: #7f848e; --c-num: #d19a66; --c-bool: #d19a66; --c-fn: #61afef;
+  --c-def: #e5c07b; --c-type: #e5c07b; --c-prop: #e06c75; --c-tag: #e06c75; --c-op: #56b6c2; --c-var: #e2e2ec;
+  --c-re: #56b6c2; --c-meta: #8e8ea8; --c-punct: #abb2bf;
+}
+[data-theme="light"] {
+  --c-kw: #a626a4; --c-str: #50a14f; --c-com: #a0a1a7; --c-num: #986801; --c-bool: #986801; --c-fn: #4078f2;
+  --c-def: #c18401; --c-type: #c18401; --c-prop: #e45649; --c-tag: #e45649; --c-op: #0184bc; --c-var: #383a42;
+  --c-re: #0184bc; --c-meta: #696c77; --c-punct: #383a42;
+}
+.tok-kw { color: var(--c-kw); }
+.tok-str { color: var(--c-str); }
+.tok-com { color: var(--c-com); font-style: italic; }
+.tok-num { color: var(--c-num); }
+.tok-bool { color: var(--c-bool); }
+.tok-fn { color: var(--c-fn); }
+.tok-def { color: var(--c-def); }
+.tok-type { color: var(--c-type); }
+.tok-prop { color: var(--c-prop); }
+.tok-tag { color: var(--c-tag); }
+.tok-op { color: var(--c-op); }
+.tok-var { color: var(--c-var); }
+.tok-re { color: var(--c-re); }
+.tok-meta { color: var(--c-meta); }
+.tok-punct { color: var(--c-punct); }
+.tok-invalid { color: #e5596b; text-decoration: underline wavy; }
+
+/* Code block header: language + Copy (reading view) */
+.markdown-body pre.code-pre { position: relative; padding-top: 30px; }
+.code-chrome { position: absolute; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: center; padding: 4px 10px; font-family: -apple-system, "Segoe UI", sans-serif; }
+.code-lang { font-size: 11px; color: var(--fg-dim); text-transform: lowercase; letter-spacing: .3px; }
+.code-copy { font-size: 11px; padding: 1px 8px; background: var(--bg-3); border: 1px solid var(--border); border-radius: 5px; color: var(--fg-dim); opacity: .75; }
+.code-copy:hover { opacity: 1; color: var(--fg); border-color: var(--accent); }
+.markdown-body pre code.hl { color: var(--c-var); }
+
+/* Code block header in Live Preview (replaces the ```lang line) */
+.cm-code-header { display: inline-flex; width: 100%; justify-content: space-between; align-items: center; font-family: -apple-system, "Segoe UI", sans-serif; cursor: text; }
+.cm-line.cm-codeblock-begin, .cm-line.cm-codeblock-end { min-height: 1.2em; }
+#cm-host .cm-line.cm-codeblock { color: var(--c-var); }

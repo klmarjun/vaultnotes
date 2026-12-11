@@ -2,6 +2,7 @@
 // and Markdown symbols (#, **, >, [[ ]] …) appear only where the cursor is.
 import { Decoration, ViewPlugin, WidgetType, EditorView, StateField, syntaxTree, ensureSyntaxTree } from '../vendor/cm/index.js';
 import { render, CALLOUTS } from './markdown.js';
+import { findLanguage } from './codehl.js';
 
 export const hooks = { openLink: () => {}, openUrl: u => window.open(u, '_blank', 'noopener'), hydrate: () => {} };
 
@@ -69,6 +70,29 @@ class ImageWidget extends WidgetType {
     Promise.resolve().then(() => hooks.hydrate(wrap));
     return wrap;
   }
+}
+class CodeHeaderWidget extends WidgetType { // replaces the opening ```lang line
+  constructor(lang, text) { super(); this.lang = lang; this.text = text; }
+  eq(o) { return o.lang === this.lang && o.text === this.text; }
+  toDOM() {
+    const bar = document.createElement('span');
+    bar.className = 'cm-code-header';
+    const desc = findLanguage(this.lang);
+    const label = document.createElement('span');
+    label.className = 'code-lang';
+    label.textContent = this.lang || (desc ? desc.name : 'code');
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'code-copy'; btn.textContent = 'Copy';
+    btn.addEventListener('mousedown', e => { e.preventDefault(); e.stopPropagation(); });
+    btn.addEventListener('click', async e => {
+      e.preventDefault(); e.stopPropagation();
+      await navigator.clipboard.writeText(this.text);
+      btn.textContent = 'Copied ✓'; setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
+    });
+    bar.append(label, btn);
+    return bar;
+  }
+  ignoreEvent(e) { return e.type !== 'mousedown' || !!e.target.closest?.('.code-copy'); }
 }
 class BlockWidget extends WidgetType { // tables rendered as HTML
   constructor(text, from) { super(); this.text = text; this.from = from; }
@@ -193,6 +217,15 @@ function build(view) {
           const a = doc.lineAt(node.from).number, b = doc.lineAt(node.to).number;
           for (let l = a; l <= b; l++) add(doc.line(l).from, doc.line(l).from, lineCls(`cm-codeblock${l === a ? ' cm-codeblock-begin' : ''}${l === b ? ' cm-codeblock-end' : ''}`));
           codeRanges.push([node.from, node.to]);
+          // Not editing this block → show a header (language + Copy) instead of the ``` fences
+          if (n === 'FencedCode' && !touches(node.from, node.to)) {
+            const open = doc.line(a), close = doc.line(b);
+            const info = node.node.getChild('CodeInfo');
+            const lang = info ? doc.sliceString(info.from, info.to) : '';
+            const codeText = a + 1 <= b - 1 ? doc.sliceString(doc.line(a + 1).from, doc.line(b - 1).to) : '';
+            add(open.from, open.to, Decoration.replace({ widget: new CodeHeaderWidget(lang, codeText) }));
+            if (b > a && /^\s*(`{3,}|~{3,})\s*$/.test(close.text)) add(close.from, close.to, hide);
+          }
           return false;
         } else if (n === 'Table') {
           codeRanges.push([node.from, node.to]);

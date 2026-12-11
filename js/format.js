@@ -1,6 +1,7 @@
 // Formatting toolbar, "/" block menu, table builder and formatting guide for the Markdown editor.
 import { form, panel, esc } from './ui.js';
 import { render, CALLOUTS } from './markdown.js';
+import { highlightIn } from './codehl.js';
 
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 const MOD = isMac ? '⌘' : 'Ctrl';
@@ -184,7 +185,7 @@ export function initFormatting(app) {
     link: { label: 'Web link', icon: '🔗', run: link, md: '[text](url)', keys: `${MOD}+Shift+K` },
     wikilink: { label: 'Link to a note', icon: '[[ ]]', run: () => wrap('[[', ']]', 'Note name'), md: '[[Note]]', keys: `${MOD}+K` },
     hr: { label: 'Divider line', icon: '―', run: () => insertBlock('\n---\n', 5), md: '---' },
-    codeblock: { label: 'Code block', icon: '{ }', run: () => insertBlock('```\n\n```', 4), md: '```' },
+    codeblock: { label: 'Code block (type the language right after ```)', icon: '{ }', run: () => insertBlock('```\n\n```', 3), md: '```' },
     date: { label: "Today's date", icon: '📅', run: insertDate, md: '2026-01-01' },
     clear: { label: 'Clear formatting', icon: '⌫', run: clearFormatting, md: '' },
   };
@@ -322,14 +323,16 @@ export function initFormatting(app) {
     ['Table', '| Name | Owner | Due |\n| :--- | :---: | ---: |\n| Report | Ravi | Fri |\n| Deck | Me | Mon |'],
     ['Links', '[Website](https://example.com)  ·  [[Another note]]  ·  #tag'],
     ['Embeds', '![[image.png]]  ![[image.png|300]]  ![[Another note]]'],
-    ['Code block', '```\nconst x = 1;\n```'],
+    ['Code block (any language)', '```python\ndef greet(name):\n    # say hello\n    return f"Hello {name}!"\n```'],
+    ['Shell / terminal', '```bash\nnmap -sC -sV 10.10.10.10 -oN scan.txt\n```'],
     ['Divider', 'Above\n\n---\n\nBelow'],
     ['Superscript / subscript', 'x<sup>2</sup>  H<sub>2</sub>O'],
   ];
   function guide() {
-    panel('Formatting guide', `
+    const d = panel('Formatting guide', `
       <p class="hint">Type these directly, use the toolbar, or type <b>/</b> at the start of a line for a menu. Shortcuts: ${MOD}+B bold · ${MOD}+I italic · ${MOD}+U underline · ${MOD}+Shift+X strike · ${MOD}+Shift+H highlight · ${MOD}+Alt+1/2/3 headings · ${MOD}+Shift+8 bullets · ${MOD}+Shift+7 numbers · ${MOD}+Shift+9 checklist · ${MOD}+K note link · ${MOD}+Enter tick a checkbox.</p>
       <div class="guide-grid">${EXAMPLES.map(([t, md]) => `<div class="gg-row"><div class="gg-title">${esc(t)}</div><pre class="gg-md">${esc(md)}</pre><div class="gg-out markdown-body">${render(md)}</div></div>`).join('')}</div>`, { wide: true });
+    highlightIn(d);
   }
 
   // Show toolbar only when a note is open and the editor is visible

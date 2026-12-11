@@ -10,6 +10,7 @@ import { initTasksView } from './tasks-view.js';
 import { initExtras } from './extras.js';
 import { initFormatting } from './format.js';
 import { initEditor } from './editor.js';
+import { highlightIn } from './codehl.js';
 import { hooks as liveHooks } from './livepreview.js';
 
 const $ = sel => document.querySelector(sel);
@@ -269,6 +270,7 @@ function renderPreview() {
     cb.closest('li')?.classList.add('task');
   });
   if (attachments && seq === previewSeq) attachments.hydrate(el.preview);
+  highlightIn(el.preview); // colour ```code blocks
   const words = (el.editor.value.match(/\S+/g) || []).length;
   el.words.textContent = `${words} words · ${el.editor.value.length} chars · ~${Math.max(1, Math.round(words / 220))} min read`;
 }

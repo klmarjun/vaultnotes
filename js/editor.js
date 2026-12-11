@@ -5,9 +5,10 @@
 //  - code that changes the textarea (value =, setRangeText, setSelectionRange…) is mirrored into CodeMirror
 import {
   EditorView, EditorState, Compartment, Annotation, keymap, drawSelection, dropCursor, placeholder,
-  history, historyKeymap, defaultKeymap, syntaxHighlighting, HighlightStyle, markdown, markdownLanguage,
-  searchKeymap, highlightSelectionMatches, tags,
+  history, historyKeymap, defaultKeymap, syntaxHighlighting, markdown, markdownLanguage,
+  searchKeymap, highlightSelectionMatches,
 } from '../vendor/cm/index.js';
+import { vnHighlight, codeLanguages } from './codehl.js';
 import { livePreview } from './livepreview.js';
 
 const External = Annotation.define();
@@ -22,14 +23,7 @@ const native = {
   focus: HTMLElement.prototype.focus,
 };
 
-const mdHighlight = HighlightStyle.define([
-  { tag: tags.heading1, class: 'tok-h tok-h1' }, { tag: tags.heading2, class: 'tok-h tok-h2' }, { tag: tags.heading3, class: 'tok-h tok-h3' },
-  { tag: [tags.heading4, tags.heading5, tags.heading6], class: 'tok-h' },
-  { tag: tags.strong, class: 'tok-strong' }, { tag: tags.emphasis, class: 'tok-em' }, { tag: tags.strikethrough, class: 'tok-strike' },
-  { tag: [tags.link, tags.url], class: 'tok-link' }, { tag: tags.monospace, class: 'tok-code' },
-  { tag: tags.quote, class: 'tok-quote' }, { tag: [tags.processingInstruction, tags.meta, tags.contentSeparator], class: 'tok-mark' },
-  { tag: tags.list, class: 'tok-list' },
-]);
+
 
 export function initEditor() {
   const ta = document.getElementById('editor');
@@ -46,8 +40,8 @@ export function initEditor() {
     drawSelection(),
     dropCursor(),
     EditorView.lineWrapping,
-    markdown({ base: markdownLanguage, addKeymap: false }),
-    syntaxHighlighting(mdHighlight),
+    markdown({ base: markdownLanguage, addKeymap: false, codeLanguages }), // ```python etc. get real syntax highlighting
+    syntaxHighlighting(vnHighlight),
     highlightSelectionMatches(),
     placeholder(ta.getAttribute('placeholder') || ''),
     keymap.of([...searchKeymap, ...historyKeymap, ...defaultKeymap]),
