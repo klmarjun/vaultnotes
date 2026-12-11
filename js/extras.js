@@ -25,6 +25,45 @@ function diffLines(a, b) {
 
 const TEMPLATE_DIR = 'Templates';
 const SAMPLE_TEMPLATES = {
+  'THM Room': `---
+tags: [thm]
+---
+# 🛡 {{title}}
+**Room:** https://tryhackme.com/room/
+**Difficulty:** Easy · **Started:** {{date}} · **Target IP:** \`10.10.x.x\`
+
+> [!abstract] Summary
+> What this room teaches, in one or two lines.
+
+## 🔍 Recon
+\`\`\`bash
+nmap -sC -sV -oN nmap.txt 10.10.x.x
+\`\`\`
+| Port | Service | Version | Notes |
+| ---- | ------- | ------- | ----- |
+|      |         |         |       |
+
+## 🚪 Enumeration
+-
+
+## 💥 Exploitation
+-
+
+## ⬆ Privilege escalation
+-
+
+## 🚩 Flags
+- [ ] user.txt
+- [ ] root.txt
+
+## ❓ Questions
+> [!qa] Task 1 · Q1
+> **Q:**
+> **A:**
+
+## 📚 Lessons learned
+-
+`,
   'Meeting Notes': `---\ntags: [meeting]\n---\n# {{title}}\n**Date:** {{date}} {{time}}\n**Attendees:** \n\n## Agenda\n- \n\n## Notes\n\n## Decisions\n- \n\n## Action items\n- [ ] \n`,
   'Project': `---\ntags: [project]\n---\n# {{title}}\n**Status:** Planning\n**Deadline:** \n**Owner:** \n\n## Goal\n\n## Milestones\n- [ ] \n\n## Risks\n\n## Links\n`,
   'Weekly Review': `# Weekly review — week of {{date}}\n\n## ✅ Wins\n- \n\n## 🚧 Blockers\n- \n\n## 📌 Next week priorities\n1. \n2. \n3. \n\n## 💡 Lessons\n`,
@@ -110,8 +149,19 @@ export function initExtras(app) {
 
   async function chooseTemplate(title) {
     if (!(await ensureTemplates())) return null;
-    const p = await pick(title, templates().map(t => ({ value: t, label: app.baseName(t) })));
-    return p ? state.notes.get(p).content : null;
+    // Built-in templates you haven't saved yet are offered too (e.g. THM Room)
+    const mine = templates();
+    const builtins = Object.keys(SAMPLE_TEMPLATES).filter(n => !mine.includes(`${TEMPLATE_DIR}/${n}.md`))
+      .map(n => ({ value: `builtin:${n}`, label: n, hint: 'built-in' }));
+    const p = await pick(title, [...mine.map(t => ({ value: t, label: app.baseName(t) })), ...builtins]);
+    if (!p) return null;
+    if (p.startsWith('builtin:')) {
+      const name = p.slice(8);
+      await app.writeNote(`${TEMPLATE_DIR}/${name}.md`, SAMPLE_TEMPLATES[name]); // save it so you can customise it
+      app.reindex();
+      return SAMPLE_TEMPLATES[name];
+    }
+    return state.notes.get(p).content;
   }
 
   async function insertTemplate() {
@@ -172,12 +222,13 @@ export function initExtras(app) {
 
   function renderPanel() {
     document.querySelectorAll('#panel-tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
-    ['backlinks', 'outline', 'ntasks'].forEach(k => $(`#panel-${k}`).classList.toggle('hidden', k !== tab));
+    ['backlinks', 'outline', 'ntasks', 'qa'].forEach(k => $(`#panel-${k}`).classList.toggle('hidden', k !== tab));
     const linked = state.current ? taskStore.list().filter(t => t.note === state.current) : [];
     const open = linked.filter(t => !isDone(t)).length;
     $('#tab-ntasks-count').textContent = open ? ` (${open})` : '';
     if (tab === 'outline') renderOutline();
     if (tab === 'ntasks') renderNoteTasks(linked);
+    app.qa?.renderPanel(); // Q&A tab (also keeps its answered/total count fresh)
   }
 
   function renderOutline() {

@@ -9,6 +9,7 @@ import { taskStore, startReminders } from './tasks.js';
 import { initTasksView } from './tasks-view.js';
 import { initExtras } from './extras.js';
 import { initFormatting } from './format.js';
+import { initQA } from './qa.js';
 import { initEditor } from './editor.js';
 import { highlightIn } from './codehl.js';
 import { hooks as liveHooks } from './livepreview.js';
@@ -649,6 +650,7 @@ async function boot() {
   api.officeEnabled = () => !!office;
   features = initFeatures(api);
   initFormatting(api);
+  api.qa = initQA(api); // THM questions & answers
   // Live Preview: clicking [[links]] / web links / embeds inside the editor
   liveHooks.openLink = target => {
     const f = /\.(?!md$)[a-z0-9]{1,5}$/i.test(target) && attachments.resolveFile(target);

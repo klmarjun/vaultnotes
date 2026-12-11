@@ -185,9 +185,16 @@ function build(view) {
           const first = doc.lineAt(node.from);
           const cm = /^(\s*>\s?)\[!([\w-]+)\]([+-]?)[ \t]*(.*)$/.exec(first.text);
           const type = cm ? cm[2].toLowerCase() : null;
+          let qaKey = 'q';
           for (let l = first.number; l <= doc.lineAt(node.to).number; l++) {
             const ln = doc.line(l);
-            add(ln.from, ln.from, lineCls(type ? `cm-callout cm-callout-${type}${l === first.number ? ' cm-callout-first' : ''}` : 'cm-quote'));
+            let qaCls = '';
+            if (type === 'qa' && l !== first.number) {
+              const f = /^\s*>\s?\s*(?:\*\*|__)?(Q|Question|A|Answer|Why|Reason|How|Hint)(?:\*\*|__)?\s*:/i.exec(ln.text);
+              if (f) qaKey = { q: 'q', question: 'q', a: 'a', answer: 'a', why: 'why', reason: 'why', how: 'why', hint: 'hint' }[f[1].toLowerCase()];
+              qaCls = ` cm-qa-${qaKey}${f ? ' cm-qa-label-line' : ''}${activeLines.has(l) ? ' cm-qa-active' : ''}`;
+            }
+            add(ln.from, ln.from, lineCls(type ? `cm-callout cm-callout-${type}${l === first.number ? ' cm-callout-first' : ''}${qaCls}` : 'cm-quote'));
             if (activeLines.has(l)) continue;
             if (type && l === first.number) {
               const end = ln.from + cm[1].length + cm[2].length + 3 + cm[3].length;

@@ -66,6 +66,7 @@ export const CALLOUTS = {
   question: ['❓', 'Question'], faq: ['❓', 'FAQ'], warning: ['⚠️', 'Warning'], caution: ['⚠️', 'Caution'], danger: ['⛔', 'Danger'], error: ['⛔', 'Error'],
   failure: ['❌', 'Failure'], bug: ['🐞', 'Bug'], example: ['📋', 'Example'], quote: ['💬', 'Quote'], cite: ['💬', 'Quote'],
   abstract: ['📄', 'Summary'], summary: ['📄', 'Summary'], tldr: ['📄', 'TL;DR'], todo: ['☑️', 'To do'], important: ['❗', 'Important'],
+  qa: ['❓', 'Question'],
 };
 const calloutRenderer = {
   blockquote(quote) {
@@ -89,8 +90,75 @@ function stripFrontMatter(src) {
   return src.replace(/^---\n[\s\S]*?\n---\n?/, '');
 }
 
+// ---------- Q&A blocks (TryHackMe-style questions) ----------
+//   > [!qa] Task 2 · Q1
+//   > **Q:** What port is SSH on?
+//   > **A:** `22`
+//   > **Why:** nmap -sV showed 22/tcp open ssh
+//   > **Hint:** (optional)
+const QA_START = /^>\s?\[!qa\]([+-]?)[ \t]*(.*)$/i;
+const QA_FIELD = /^\s*(?:\*\*|__)?(Q|Question|A|Answer|Why|Reason|How|Hint)(?:\*\*|__)?\s*:\s*(?:\*\*|__)?\s*(.*)$/i;
+const QA_KEY = { q: 'q', question: 'q', a: 'a', answer: 'a', why: 'why', reason: 'why', how: 'why', hint: 'hint' };
+
+// Find all Q&A blocks in a note. Returns [{ title, q, a, why, hint, line, endLine }]
+export function parseQA(src) {
+  const lines = src.split('\n');
+  const out = [];
+  let fence = false;
+  for (let i = 0; i < lines.length; i++) {
+    if (/^\s*(```|~~~)/.test(lines[i])) fence = !fence;
+    if (fence) continue;
+    const m = QA_START.exec(lines[i]);
+    if (!m) continue;
+    const item = { title: m[2].trim(), q: '', a: '', why: '', hint: '', line: i };
+    let key = 'q';
+    let j = i + 1;
+    for (; j < lines.length && /^>/.test(lines[j]); j++) {
+      const body = lines[j].replace(/^>\s?/, '');
+      const f = QA_FIELD.exec(body);
+      if (f) { key = QA_KEY[f[1].toLowerCase()]; item[key] = f[2]; } else item[key] += (item[key] ? '\n' : '') + body;
+    }
+    item.endLine = j - 1;
+    for (const k of ['q', 'a', 'why', 'hint']) item[k] = item[k].trim();
+    out.push(item);
+    i = j - 1;
+  }
+  return out;
+}
+
+const plainText = s => s.replace(/`([^`]*)`/g, '$1').replace(/\*\*|__|~~|==/g, '').replace(/^\*|\*$/g, '').trim();
+
+function qaHTML(item, n) {
+  const md = s => marked.parse(s);
+  const inline = s => marked.parseInline(s);
+  const head = item.title || `Question ${n}`;
+  return `<div class="qa-card ${item.a ? 'answered' : 'unanswered'}">`
+    + `<div class="qa-head"><span class="qa-icon">${item.a ? '✅' : '❓'}</span> ${inline(head)}</div>`
+    + (item.q ? `<div class="qa-q">${md(item.q)}</div>` : '')
+    + `<div class="qa-a"><span class="qa-label">Answer</span>${item.a
+      ? `<span class="qa-answer" data-copy="${escapeHtml(plainText(item.a))}" title="Click to reveal (quiz mode)">${inline(item.a)}</span><button class="qa-copy" type="button" title="Copy answer">Copy</button>`
+      : '<span class="qa-empty">Not answered yet</span>'}</div>`
+    + (item.hint ? `<details class="qa-hint"><summary>💡 Hint</summary>${md(item.hint)}</details>` : '')
+    + (item.why ? `<div class="qa-why"><span class="qa-label">Why / how</span><div class="qa-why-body">${md(item.why)}</div></div>` : '')
+    + '</div>';
+}
+
+// Replace Q&A blocks with placeholders before Markdown parsing, then swap in the cards.
+function withQA(src) {
+  const items = parseQA(src);
+  if (!items.length) return { src, items };
+  const lines = src.split('\n');
+  for (let k = items.length - 1; k >= 0; k--) {
+    const it = items[k];
+    lines.splice(it.line, it.endLine - it.line + 1, '', `<div data-qa-slot="${k}"></div>`, '');
+  }
+  return { src: lines.join('\n'), items };
+}
+
 export function render(src) {
-  const html = marked.parse(stripFrontMatter(src));
+  const { src: pre, items } = withQA(stripFrontMatter(src));
+  let html = marked.parse(pre);
+  if (items.length) html = html.replace(/<div data-qa-slot="(\d+)"><\/div>/g, (_, k) => qaHTML(items[+k], +k + 1));
   return DOMPurify.sanitize(html, { ADD_ATTR: ['target'] });
 }
 

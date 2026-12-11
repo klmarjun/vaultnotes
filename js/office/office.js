@@ -14,7 +14,7 @@ let instance = null;
 export async function initOffice(app) {
   if (instance) return instance;
   const css = document.createElement('link');
-  css.rel = 'stylesheet'; css.href = 'css/office.css?v=9';
+  css.rel = 'stylesheet'; css.href = 'css/office.css?v=10';
   document.head.append(css);
 
   await officeStore.load();

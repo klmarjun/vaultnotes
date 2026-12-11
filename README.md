@@ -24,6 +24,14 @@ An Obsidian-style markdown notes app that runs in your browser, works offline, a
 - **Code blocks with syntax colours**: write ```` ```python ````, ```` ```bash ````, ```` ```js ````, ```` ```sql ````, ```` ```powershell ```` … (~100 languages). Each block shows its language and a **Copy** button, in Live and Reading view
 - Built on CodeMirror 6 (bundled locally in `vendor/cm`, MIT licence)
 
+### ❓ THM questions & answers
+- **❓ Q&A** toolbar button or `/question`: enter the task, question, answer, *why / how* you found it, and an optional hint. Tick **Add another** to enter a whole task's questions in a row
+- Shown as **Q&A cards**: the answer is highlighted with a **Copy** button (to paste into TryHackMe), with the reasoning below
+- **Q&A panel** (bottom tab): every question in the note with progress (e.g. 6/8 answered); click to jump, click an answer to copy it, **Copy all** for a write-up
+- **🙈 Quiz mode** blurs answers and reasons for revision; click to reveal
+- **THM Room** template: room info, recon (nmap + ports table), enumeration, exploitation, privilege escalation, flags checklist, questions, lessons learned
+- Stored as Obsidian-compatible callouts: `> [!qa] Task 2 · Q1` / `> **Q:** …` / `> **A:** …` / `> **Why:** …`
+
 ### ✍️ Formatting
 - **Toolbar** above the editor: text style (H1–H4), bold, italic, underline, strikethrough, highlight, code, bulleted, numbered and checklist lists, quote, callout, table, links, divider, code block, clear formatting
 - **Type `/`** at the start of a line for a block menu (headings, lists, table, callouts, code, divider, today's date…)

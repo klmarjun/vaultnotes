@@ -9,44 +9,46 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="icons/icon.svg" />
-  <link rel="stylesheet" href="css/styles.css?v=9" />
-  <link rel="stylesheet" href="css/editor.css?v=9" />
-  <link rel="stylesheet" href="css/code.css?v=9" />
-  <link rel="stylesheet" href="css/features.css?v=9" />
-  <link rel="stylesheet" href="css/format.css?v=9" />
+  <link rel="stylesheet" href="css/styles.css?v=10" />
+  <link rel="stylesheet" href="css/editor.css?v=10" />
+  <link rel="stylesheet" href="css/code.css?v=10" />
+  <link rel="stylesheet" href="css/qa.css?v=10" />
+  <link rel="stylesheet" href="css/features.css?v=10" />
+  <link rel="stylesheet" href="css/format.css?v=10" />
   <!-- Versioned module URLs: every release gets fresh file addresses, so browsers can never mix old and new code -->
   <script type="importmap">
   {
     "imports": {
-      "./js/app.js": "./js/app.js?v=9",
-      "./js/db.js": "./js/db.js?v=9",
-      "./js/markdown.js": "./js/markdown.js?v=9",
-      "./js/github.js": "./js/github.js?v=9",
-      "./js/sync.js": "./js/sync.js?v=9",
-      "./js/features.js": "./js/features.js?v=9",
-      "./js/graph.js": "./js/graph.js?v=9",
-      "./js/ui.js": "./js/ui.js?v=9",
-      "./js/tasks.js": "./js/tasks.js?v=9",
-      "./js/tasks-view.js": "./js/tasks-view.js?v=9",
-      "./js/attachments.js": "./js/attachments.js?v=9",
-      "./js/extras.js": "./js/extras.js?v=9",
-      "./js/format.js": "./js/format.js?v=9",
-      "./js/codehl.js": "./js/codehl.js?v=9",
-      "./vendor/cm/index.js": "./vendor/cm/index.js?v=9",
-      "./js/livepreview.js": "./js/livepreview.js?v=9",
-      "./js/editor.js": "./js/editor.js?v=9",
-      "./js/office/office.js": "./js/office/office.js?v=9",
-      "./js/office/store.js": "./js/office/store.js?v=9",
-      "./js/office/msgraph.js": "./js/office/msgraph.js?v=9",
-      "./js/office/ics.js": "./js/office/ics.js?v=9",
-      "./js/office/extract.js": "./js/office/extract.js?v=9",
-      "./js/office/calendar-view.js": "./js/office/calendar-view.js?v=9",
-      "./js/office/mail-view.js": "./js/office/mail-view.js?v=9"
+      "./js/app.js": "./js/app.js?v=10",
+      "./js/db.js": "./js/db.js?v=10",
+      "./js/markdown.js": "./js/markdown.js?v=10",
+      "./js/github.js": "./js/github.js?v=10",
+      "./js/sync.js": "./js/sync.js?v=10",
+      "./js/features.js": "./js/features.js?v=10",
+      "./js/graph.js": "./js/graph.js?v=10",
+      "./js/ui.js": "./js/ui.js?v=10",
+      "./js/tasks.js": "./js/tasks.js?v=10",
+      "./js/tasks-view.js": "./js/tasks-view.js?v=10",
+      "./js/attachments.js": "./js/attachments.js?v=10",
+      "./js/extras.js": "./js/extras.js?v=10",
+      "./js/format.js": "./js/format.js?v=10",
+      "./js/qa.js": "./js/qa.js?v=10",
+      "./js/codehl.js": "./js/codehl.js?v=10",
+      "./vendor/cm/index.js": "./vendor/cm/index.js?v=10",
+      "./js/livepreview.js": "./js/livepreview.js?v=10",
+      "./js/editor.js": "./js/editor.js?v=10",
+      "./js/office/office.js": "./js/office/office.js?v=10",
+      "./js/office/store.js": "./js/office/store.js?v=10",
+      "./js/office/msgraph.js": "./js/office/msgraph.js?v=10",
+      "./js/office/ics.js": "./js/office/ics.js?v=10",
+      "./js/office/extract.js": "./js/office/extract.js?v=10",
+      "./js/office/calendar-view.js": "./js/office/calendar-view.js?v=10",
+      "./js/office/mail-view.js": "./js/office/mail-view.js?v=10"
     }
   }
   </script>
-  <script src="vendor/marked.min.js?v=9"></script>
-  <script src="vendor/purify.min.js?v=9"></script>
+  <script src="vendor/marked.min.js?v=10"></script>
+  <script src="vendor/purify.min.js?v=10"></script>
 </head>
 <body>
   <div id="app">
@@ -111,10 +113,12 @@
           <button data-tab="backlinks" class="active">Backlinks</button>
           <button data-tab="outline">Outline</button>
           <button data-tab="ntasks">Tasks<span id="tab-ntasks-count"></span></button>
+          <button data-tab="qa">Q&amp;A<span id="tab-qa-count"></span></button>
         </div>
         <div id="panel-backlinks"><ul id="backlink-list"></ul></div>
         <div id="panel-outline" class="hidden"></div>
         <div id="panel-ntasks" class="hidden"></div>
+        <div id="panel-qa" class="hidden"></div>
       </section>
 
       <!-- Tasks view -->
@@ -282,9 +286,9 @@
         if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }));
         if (window.caches) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }));
         // Also refresh the browser's HTTP cache so no stale module is reused.
-        var files = ['./', 'index.html', 'sw.js', 'css/styles.css', 'css/features.css', 'css/format.css', 'css/editor.css', 'css/editor.css', 'css/code.css', 'css/office.css', 'vendor/marked.min.js', 'vendor/purify.min.js',
+        var files = ['./', 'index.html', 'sw.js', 'css/styles.css', 'css/features.css', 'css/qa.css', 'css/format.css', 'css/editor.css', 'css/editor.css', 'css/editor.css', 'css/code.css', 'css/office.css', 'vendor/marked.min.js', 'vendor/purify.min.js',
           'js/app.js', 'js/db.js', 'js/markdown.js', 'js/github.js', 'js/sync.js', 'js/features.js', 'js/graph.js', 'js/ui.js', 'js/tasks.js',
-          'js/tasks-view.js', 'js/attachments.js', 'js/extras.js', 'js/format.js', 'js/editor.js', 'js/livepreview.js', 'js/codehl.js', 'vendor/cm/index.js', 'js/office/office.js', 'js/office/store.js', 'js/office/msgraph.js',
+          'js/tasks-view.js', 'js/attachments.js', 'js/extras.js', 'js/format.js', 'js/qa.js', 'js/editor.js', 'js/livepreview.js', 'js/codehl.js', 'vendor/cm/index.js', 'js/office/office.js', 'js/office/store.js', 'js/office/msgraph.js',
           'js/office/ics.js', 'js/office/extract.js', 'js/office/calendar-view.js', 'js/office/mail-view.js'];
         return Promise.all(jobs).then(function () {
           return Promise.all(files.map(function (f) { return fetch(f, { cache: 'reload' }).catch(function () {}); }));
@@ -308,6 +312,6 @@
       };
     })();
   </script>
-  <script type="module" src="js/app.js?v=9"></script>
+  <script type="module" src="js/app.js?v=10"></script>
 </body>
 </html>

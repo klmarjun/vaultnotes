@@ -188,11 +188,12 @@ export function initFormatting(app) {
     codeblock: { label: 'Code block (type the language right after ```)', icon: '{ }', run: () => insertBlock('```\n\n```', 3), md: '```' },
     date: { label: "Today's date", icon: '📅', run: insertDate, md: '2026-01-01' },
     clear: { label: 'Clear formatting', icon: '⌫', run: clearFormatting, md: '' },
+    qa: { label: 'Question & answer (THM)', icon: '❓ Q&amp;A', run: () => app.qa?.insert(), md: '> [!qa]' },
   };
 
   // ---------- Toolbar ----------
   const bar = document.getElementById('format-bar');
-  const groups = [['heading'], ['bold', 'italic', 'underline', 'strike', 'highlight', 'code'], ['bullet', 'number', 'task', 'quote', 'callout'], ['table', 'link', 'wikilink', 'hr', 'codeblock'], ['clear', 'guide']];
+  const groups = [['heading'], ['bold', 'italic', 'underline', 'strike', 'highlight', 'code'], ['bullet', 'number', 'task', 'quote', 'callout'], ['table', 'link', 'wikilink', 'hr', 'codeblock'], ['qa'], ['clear', 'guide']];
   bar.innerHTML = groups.map(g => `<div class="fb-group">${g.map(k => {
     if (k === 'heading') {
       return `<select class="fb-heading" title="Text style"><option value="">Style…</option><option value="p">Normal text</option><option value="h1">Heading 1</option><option value="h2">Heading 2</option><option value="h3">Heading 3</option><option value="h4">Heading 4</option></select>`;
@@ -235,7 +236,7 @@ export function initFormatting(app) {
   });
 
   // ---------- "/" slash menu ----------
-  const SLASH = ['h1', 'h2', 'h3', 'bullet', 'number', 'task', 'quote', 'table', 'codeblock', 'hr', 'link', 'wikilink', 'date',
+  const SLASH = ['qa', 'h1', 'h2', 'h3', 'bullet', 'number', 'task', 'quote', 'table', 'codeblock', 'hr', 'link', 'wikilink', 'date',
     ...['note', 'tip', 'warning', 'important', 'question', 'example', 'todo', 'danger'].map(t => `callout:${t}`), 'callout'];
   const slashLabel = k => (k.startsWith('callout:') ? `${CALLOUTS[k.slice(8)][0]} ${CALLOUTS[k.slice(8)][1]} callout` : CMDS[k].label);
   const slashIcon = k => (k.startsWith('callout:') ? CALLOUTS[k.slice(8)][0] : CMDS[k].icon);
